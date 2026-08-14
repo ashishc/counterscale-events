@@ -134,11 +134,14 @@ describe("collectRequestHandler", () => {
                 "summer_sale", // utm_campaign
                 "running_shoes", // utm_term
                 "ad1", // utm_content
+                "", // event name (empty = pageview)
+                "", // event props
             ],
             doubles: [
                 1, // new visitor
                 0, // DEAD COLUMN (was session)
                 1, // new visit, so bounce
+                0, // no event value (pageview)
             ],
             indexes: [
                 "example", // site id is index
@@ -165,6 +168,7 @@ describe("collectRequestHandler", () => {
                 1, // new visitor
                 0, // DEAD COLUMN (was session)
                 1, // new visit, so bounce
+                0, // no event value (pageview)
             ],
         );
     });
@@ -194,6 +198,7 @@ describe("collectRequestHandler", () => {
                 0, // NOT a new visitor
                 0, // DEAD COLUMN (was session)
                 0, // NOT first or second visit
+                0, // no event value (pageview)
             ],
         );
     });
@@ -228,6 +233,7 @@ describe("collectRequestHandler", () => {
                 1, // new visitor because a new day began
                 0, // DEAD COLUMN (was session)
                 1, // new visitor so bounce counted
+                0, // no event value (pageview)
             ],
         );
     });
@@ -257,6 +263,7 @@ describe("collectRequestHandler", () => {
                 1, // new visitor because > 30 days passed
                 0, // DEAD COLUMN (was session)
                 1, // new visitor so bounce
+                0, // no event value (pageview)
             ],
         );
     });
@@ -286,6 +293,7 @@ describe("collectRequestHandler", () => {
                 1, // new visitor because > 24 hours passed
                 0, // DEAD COLUMN (was session)
                 1, // new visitor so bounce
+                0, // no event value (pageview)
             ],
         );
     });
@@ -323,6 +331,7 @@ describe("collectRequestHandler", () => {
                 0, // NOT a new visitor
                 0, // DEAD COLUMN (was session)
                 -1, // First visit after the initial visit so decrement bounce
+                0, // no event value (pageview)
             ],
         );
     });
@@ -362,6 +371,7 @@ describe("collectRequestHandler", () => {
                 0, // NOT a new visitor
                 0, // DEAD COLUMN (was session)
                 0, // After the second visit so no bounce
+                0, // no event value (pageview)
             ],
         );
     });

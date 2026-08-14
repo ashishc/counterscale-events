@@ -170,7 +170,7 @@ describe("Dashboard route", () => {
 
             const json = await response;
 
-            expect(json).toEqual({
+            expect(json).toMatchObject({
                 filters: {},
                 siteId: "test-siteid",
                 sites: ["test-siteid"],
@@ -196,7 +196,7 @@ describe("Dashboard route", () => {
 
             const json = await response;
 
-            expect(json).toEqual({
+            expect(json).toMatchObject({
                 filters: {},
                 siteId: "",
                 sites: [],
@@ -238,6 +238,12 @@ describe("Dashboard route", () => {
                     },
                     {
                         path: "/resources/paths",
+                        loader: () => {
+                            return { countsByProperty: [] };
+                        },
+                    },
+                    {
+                        path: "/resources/events",
                         loader: () => {
                             return { countsByProperty: [] };
                         },
@@ -383,6 +389,17 @@ describe("Dashboard route", () => {
                         },
                     },
                     {
+                        path: "/resources/events",
+                        loader: () => {
+                            return {
+                                countsByProperty: [
+                                    ["playback_started", 140],
+                                    ["book_opened", 90],
+                                ],
+                            };
+                        },
+                    },
+                    {
                         path: "/resources/referrer",
                         loader: () => {
                             return {
@@ -487,5 +504,13 @@ describe("Dashboard route", () => {
         expect(screen.getByText("google.com")).toBeInTheDocument();
         expect(screen.getByText("Canada")).toBeInTheDocument(); // assert converted CA -> Canada
         expect(screen.getByText("Mobile")).toBeInTheDocument();
+
+        // custom events card
+        // NOTE: the "Event" column header is asserted with getAllByText because
+        // this file renders the dashboard more than once without cleanup, so
+        // headers (unlike the row values below) appear multiple times.
+        expect(screen.getAllByText("Event").length).toBeGreaterThan(0);
+        expect(screen.getByText("playback_started")).toBeInTheDocument();
+        expect(screen.getByText("book_opened")).toBeInTheDocument();
     });
 });

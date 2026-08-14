@@ -7,11 +7,21 @@ import {
     getUtmParamsFromBrowserUrl,
     isLocalhostAddress,
 } from "../shared/utils";
-import { buildCollectRequestParams } from "../shared/request";
+import {
+    buildCollectRequestParams,
+    buildEventRequestParams,
+} from "../shared/request";
+import type { EventProps } from "../shared/types";
 
 export type TrackPageviewOpts = {
     url?: string;
     referrer?: string;
+};
+
+export type TrackEventOpts = {
+    props?: EventProps;
+    value?: number;
+    url?: string;
 };
 
 export function autoTrackPageviews(client: Client) {
@@ -113,6 +123,56 @@ export async function trackPageview(
         referrer,
         utmParams,
         hitType,
+    );
+
+    makeRequest(client.reporterUrl, requestParams);
+}
+
+/**
+ * Records a custom event, e.g. trackEvent(client, "playback_started", {
+ *   props: { voice: "ryan", format: "epub" }, value: 820
+ * })
+ *
+ * Unlike trackPageview this is synchronous: it does not call checkCacheStatus,
+ * because that endpoint advances the Last-Modified hit counter that drives
+ * visit/bounce attribution. Firing events through it would corrupt bounce rates
+ * and double the request count per event.
+ */
+export function trackEvent(
+    client: Client,
+    eventName: string,
+    opts: TrackEventOpts = {},
+) {
+    if (!eventName) {
+        return;
+    }
+
+    const canonical = getCanonicalUrl();
+    const location = canonical ?? window.location;
+
+    if (
+        !client.reportOnLocalhost &&
+        isLocalhostAddress(window.location.hostname)
+    ) {
+        return;
+    }
+
+    // if host is empty, we're probably loading a file:/// URI
+    // -- exit early if this is not an Electron app
+    if (location.host === "" && navigator.userAgent.indexOf("Electron") < 0) {
+        return;
+    }
+
+    const url = opts.url || location.pathname + location.search || "/";
+    const { hostname, path } = getHostnameAndPath(url, true);
+
+    const requestParams = buildEventRequestParams(
+        client.siteId,
+        hostname,
+        path,
+        eventName,
+        opts.props,
+        opts.value,
     );
 
     makeRequest(client.reporterUrl, requestParams);

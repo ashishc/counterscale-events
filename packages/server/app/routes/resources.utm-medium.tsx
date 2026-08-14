@@ -3,21 +3,24 @@ import { useFetcher } from "react-router";
 import type { LoaderFunctionArgs } from "react-router";
 
 import { getFiltersFromSearchParams, paramsFromUrl } from "~/lib/utils";
+import { resolveTimeframeFromParams } from "~/lib/timeframe";
 import PaginatedTableCard from "~/components/PaginatedTableCard";
 import { SearchFilters } from "~/lib/types";
 
 export async function loader({ context, request }: LoaderFunctionArgs) {
     const { analyticsEngine } = context;
 
-    const { interval, site, page = 1 } = paramsFromUrl(request.url);
+    const { site, page = 1 } = paramsFromUrl(request.url);
     const url = new URL(request.url);
     const tz = url.searchParams.get("timezone") || "UTC";
     const filters = getFiltersFromSearchParams(url.searchParams);
+    // absolute window shared by every card on the page
+    const { start, end } = resolveTimeframeFromParams(url.searchParams);
 
     return {
         countsByProperty: await analyticsEngine.getCountByUtmMedium(
             site,
-            interval,
+            { start, end },
             tz,
             filters,
             Number(page),

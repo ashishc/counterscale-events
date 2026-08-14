@@ -1,6 +1,7 @@
 import type { AnalyticsEngineDataset } from "@cloudflare/workers-types";
 import { IDevice, UAParser } from "ua-parser-js";
 import { maskBrowserVersion } from "~/lib/utils";
+import { MAX_EVENT_PROPS_LENGTH, sanitizeEventName } from "./schema";
 
 // Cookieless visitor/session tracking
 // Uses the approach described here: https://notes.normally.com/cookieless-unique-visitor-counts/
@@ -114,13 +115,17 @@ function extractParamsFromQueryString(requestUrl: string): {
     [key: string]: string;
 } {
     const url = new URL(requestUrl);
-    const queryString = url.search.slice(1).split("&");
 
     const params: { [key: string]: string } = {};
 
-    queryString.forEach((item) => {
-        const kv = item.split("=");
-        if (kv[0]) params[kv[0]] = decodeURIComponent(kv[1]);
+    // NOTE: uses URLSearchParams rather than hand-splitting on "&" and "=".
+    // The previous implementation had three decoding bugs: a form-encoded "+"
+    // stayed a literal "+" instead of becoming a space, a value containing "="
+    // was truncated at the first "=", and a key with no value decoded to the
+    // string "undefined". URLSearchParams handles all three, and is byte-for-byte
+    // equivalent for tracker-sent values (encodeURIComponent escapes "+" to %2B).
+    url.searchParams.forEach((value, key) => {
+        if (key) params[key] = value;
     });
     return params;
 }
@@ -128,6 +133,24 @@ function extractParamsFromQueryString(requestUrl: string): {
 function getDeviceTypeFromDevice(device: IDevice): string {
     // see: https://github.com/faisalman/ua-parser-js/issues/182
     return device.type === undefined ? "desktop" : device.type;
+}
+
+/**
+ * Event props are stored verbatim so they remain valid JSON for consumers.
+ *
+ * An over-long payload is dropped rather than truncated: truncating mid-string
+ * would store unparseable JSON and inflate GROUP BY cardinality with garbage,
+ * which defeats the point of recording props at all.
+ */
+export function normalizeEventProps(value: string | undefined): string {
+    if (!value) return "";
+    return value.length > MAX_EVENT_PROPS_LENGTH ? "" : value;
+}
+
+export function parseEventValue(value: string | undefined): number {
+    if (value === undefined) return 0;
+    const parsed = parseFloat(value);
+    return isNaN(parsed) || !isFinite(parsed) ? 0 : parsed;
 }
 
 export function collectRequestHandler(
@@ -146,6 +169,10 @@ export function collectRequestHandler(
 
     const parsedUserAgent = new UAParser(userAgent);
 
+    // A non-empty `e` param means this is a custom event rather than a pageview.
+    const eventName = params.e ? sanitizeEventName(params.e) : "";
+    const isEvent = eventName !== "";
+
     // Check if hit type parameter is provided in the request
     // If it is, use it to derive visit and bounce values; otherwise, calculate them using the If-Modified-Since header
     let isVisit = false;
@@ -154,7 +181,14 @@ export function collectRequestHandler(
     let hits = 0;
 
     // Get hit count from params or cache headers
-    if (params.ht !== undefined) {
+    if (isEvent) {
+        // Custom events must not participate in visitor/bounce math, and must not
+        // touch the Last-Modified state machine that drives it -- otherwise firing
+        // an event would advance the hit counter and corrupt bounce tracking for
+        // the pageviews around it.
+        hits = 0;
+        nextLastModifiedDate = undefined;
+    } else if (params.ht !== undefined) {
         // From params
         hits = parseInt(params.ht, 10);
         if (isNaN(hits) || hits <= 0) hits = 1;
@@ -199,6 +233,10 @@ export function collectRequestHandler(
         utmCampaign: params.uc,
         utmTerm: params.ut,
         utmContent: params.uco,
+        // custom event fields (empty/zero for pageviews)
+        eventName: eventName,
+        eventProps: normalizeEventProps(params.ep),
+        eventValue: isEvent ? parseEventValue(params.ev) : 0,
     };
 
     // NOTE: location is derived from Cloudflare-specific request properties
@@ -258,11 +296,14 @@ interface DataPoint {
     utmCampaign?: string;
     utmTerm?: string;
     utmContent?: string;
+    eventName?: string;
+    eventProps?: string;
 
     // doubles
     newVisitor: number;
     newSession: number;
     bounce: number;
+    eventValue?: number;
 }
 
 // NOTE: Cloudflare Analytics Engine has limits on total number of bytes, number of fields, etc.
@@ -290,8 +331,15 @@ export function writeDataPoint(
             data.utmCampaign || "", // blob13
             data.utmTerm || "", // blob14
             data.utmContent || "", // blob15
+            data.eventName || "", // blob16
+            data.eventProps || "", // blob17
         ],
-        doubles: [data.newVisitor || 0, data.newSession || 0, data.bounce],
+        doubles: [
+            data.newVisitor || 0,
+            data.newSession || 0,
+            data.bounce,
+            data.eventValue || 0, // double4
+        ],
     };
 
     if (!analyticsEngine) {

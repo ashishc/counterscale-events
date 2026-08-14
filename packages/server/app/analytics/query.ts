@@ -1,4 +1,4 @@
-import { ColumnMappingToType, ColumnMappings } from "./schema";
+import { ColumnMappingToType, ColumnMappings, eventScopeSql } from "./schema";
 
 import { SearchFilters } from "~/lib/types";
 
@@ -17,13 +17,25 @@ interface AnalyticsQueryResult<
     rows_before_limit_at_least: number;
 }
 
-interface AnalyticsCountResult {
+export interface AnalyticsCountResult {
     views: number;
     visitors: number;
     bounces: number;
 }
 
 export type ViewsGroupedByInterval = [string, AnalyticsCountResult][];
+
+/** Bucket unit passed to toStartOfInterval. See app/lib/buckets.ts. */
+export type IntervalType = "MINUTE" | "HOUR" | "DAY";
+
+/** Floors a date to a multiple of `minutes` past the hour. */
+export function alignDownToMinutes(date: Date, minutes: number): Date {
+    if (minutes <= 1) {
+        return dayjs(date).startOf("minute").toDate();
+    }
+    const d = dayjs(date).startOf("minute");
+    return d.subtract(d.minute() % minutes, "minutes").toDate();
+}
 /** Given an AnalyticsCountResult object, and an object representing a row returned from
  *  CF Analytics Engine w/ counts grouped by isVisitor, accumulate view,
  *  visit, and visitor counts.
@@ -46,14 +58,58 @@ function accumulateCountsFromRowResult(
     counts.views += Number(row.count);
 }
 
+/** An explicit absolute window. Timezone is already baked into the instants. */
+export interface TimeWindow {
+    start: Date;
+    end: Date;
+}
+
+/**
+ * Either a named range preset ("7d", "today") or an explicit absolute window.
+ *
+ * Widening this one parameter is what lets a user-chosen timeframe -- a
+ * composable relative window like "last 45 minutes", or an absolute from/to --
+ * reach every query, without rewriting the signature of each of the ~16
+ * delegating query methods.
+ */
+export type TimeSelection = string | TimeWindow;
+
+export function isTimeWindow(selection: TimeSelection): selection is TimeWindow {
+    return typeof selection !== "string";
+}
+
+/** Formats an instant for an Analytics Engine `toDateTime()` literal (UTC). */
+function toDateTimeLiteral(date: Date): string {
+    return `toDateTime('${dayjs(date).utc().format("YYYY-MM-DD HH:mm:ss")}')`;
+}
+
 export function intervalToSql(
-    interval: string,
+    interval: TimeSelection,
     tz?: string,
     bucketIntervalMinutes: number = 5,
 ) {
+    // An absolute window needs no preset arithmetic -- and no rounding, so the
+    // bounds are exactly what the viewer asked for.
+    if (isTimeWindow(interval)) {
+        return {
+            startIntervalSql: toDateTimeLiteral(interval.start),
+            endIntervalSql: toDateTimeLiteral(interval.end),
+        };
+    }
+
     let startIntervalSql = "";
     let endIntervalSql = "";
     switch (interval) {
+        // Sub-day ranges. Snapped to whole minutes rather than the coarser
+        // 5-minute default, so a "last 60 minutes" view really covers 60 minutes.
+        case "60m":
+            startIntervalSql = `toStartOfInterval(NOW() - INTERVAL '60' MINUTE, INTERVAL '1' MINUTE)`;
+            endIntervalSql = `toStartOfInterval(NOW(), INTERVAL '1' MINUTE)`;
+            break;
+        case "6h":
+            startIntervalSql = `toStartOfInterval(NOW() - INTERVAL '6' HOUR, INTERVAL '1' MINUTE)`;
+            endIntervalSql = `toStartOfInterval(NOW(), INTERVAL '1' MINUTE)`;
+            break;
         case "today":
             // example: toDateTime('2024-01-07 00:00:00', 'America/New_York')
             startIntervalSql = `toDateTime('${dayjs().tz(tz).startOf("day").utc().format("YYYY-MM-DD HH:mm:ss")}')`;
@@ -89,16 +145,25 @@ export function intervalToSql(
  *
  * */
 function generateEmptyRowsOverInterval(
-    intervalType: "DAY" | "HOUR",
+    intervalType: IntervalType,
     startDateTime: Date,
     endDateTime: Date,
     tz?: string,
+    bucketCount: number = 1,
 ): { [key: string]: AnalyticsCountResult } {
     if (!tz) {
         tz = "Etc/UTC";
     }
 
     const initialRows: { [key: string]: AnalyticsCountResult } = {};
+
+    // Sub-hour buckets must start on a bucket boundary, otherwise these generated
+    // keys never line up with what toStartOfInterval returns and every bucket is
+    // duplicated (one empty, one real). e.g. a 5-minute bucket starting at 10:03
+    // would generate 10:03/10:08 while the query returns 10:00/10:05.
+    if (intervalType === "MINUTE") {
+        startDateTime = alignDownToMinutes(startDateTime, bucketCount);
+    }
 
     while (startDateTime.getTime() < endDateTime.getTime()) {
         const key = dayjs(startDateTime).utc().format("YYYY-MM-DD HH:mm:ss");
@@ -108,7 +173,11 @@ function generateEmptyRowsOverInterval(
             bounces: 0,
         };
 
-        if (intervalType === "DAY") {
+        if (intervalType === "MINUTE") {
+            startDateTime = dayjs(startDateTime)
+                .add(bucketCount, "minutes")
+                .toDate();
+        } else if (intervalType === "DAY") {
             // WARNING: Daylight savings hack. Cloudflare Workers uses a different Date
             //          implementation than Node 20.x, which doesn't seem to respect DST
             //          boundaries the same way(see: https://github.com/benvinegar/counterscale/issues/108).
@@ -122,7 +191,9 @@ function generateEmptyRowsOverInterval(
                 .startOf("day")
                 .toDate();
         } else if (intervalType === "HOUR") {
-            startDateTime = dayjs(startDateTime).add(1, "hour").toDate();
+            startDateTime = dayjs(startDateTime)
+                .add(bucketCount, "hours")
+                .toDate();
         } else {
             throw new Error("Invalid interval type");
         }
@@ -131,7 +202,9 @@ function generateEmptyRowsOverInterval(
     return initialRows;
 }
 
-function filtersToSql(filters: SearchFilters) {
+export function filtersToSql(filters: SearchFilters) {
+    // NOTE: `eventName` is intentionally absent -- it is not a plain equality
+    //       filter, it swaps the pageview scope predicate. See eventScopeSql().
     const supportedFilters: Array<keyof SearchFilters> = [
         "path",
         "referrer",
@@ -198,28 +271,20 @@ export class AnalyticsEngineAPI {
 
     async getViewsGroupedByInterval(
         siteId: string,
-        intervalType: "DAY" | "HOUR",
+        intervalType: IntervalType,
         startDateTime: Date, // start date/time in local timezone
         endDateTime: Date, // end date/time in local timezone
         tz?: string, // local timezone
         filters: SearchFilters = {},
+        /** how many `intervalType` units per bucket, e.g. 5 with MINUTE = 5-minute buckets */
+        intervalCount: number = 1,
     ): Promise<ViewsGroupedByInterval> {
-        let intervalCount = 1;
-
-        // keeping this code here once we start allowing bigger intervals (e.g. intervals of 2 hours)
-        switch (intervalType) {
-            case "DAY":
-            case "HOUR":
-                intervalCount = 1;
-                break;
-        }
-
-        // note interval count hard-coded to hours at the moment
         const initialRows = generateEmptyRowsOverInterval(
             intervalType,
             startDateTime,
             endDateTime,
             tz,
+            intervalCount,
         );
 
         const filterStr = filtersToSql(filters);
@@ -233,7 +298,16 @@ export class AnalyticsEngineAPI {
         //         to generate empty buckets in JS (generateEmptyRowsOverInterval)
         //         and merge them with the results.
 
-        const localStartTime = dayjs(startDateTime).tz(tz).utc();
+        // Align the window start to a bucket boundary for sub-hour buckets, so the
+        // first bucket is whole. Without this, a window starting at 10:03 with
+        // 5-minute buckets reports a 10:00 bucket holding only 10:03-10:05 of
+        // data, which reads as a dip that is really just a clipped bucket.
+        const alignedStart =
+            intervalType === "MINUTE"
+                ? alignDownToMinutes(startDateTime, intervalCount)
+                : startDateTime;
+
+        const localStartTime = dayjs(alignedStart).tz(tz).utc();
         const localEndTime = dayjs(endDateTime).tz(tz).utc();
 
         const query = `
@@ -250,6 +324,7 @@ export class AnalyticsEngineAPI {
             WHERE timestamp >= toDateTime('${localStartTime.format("YYYY-MM-DD HH:mm:ss")}')
 								AND timestamp < toDateTime('${localEndTime.format("YYYY-MM-DD HH:mm:ss")}')
                 AND ${ColumnMappings.siteId} = '${siteId}'
+                ${eventScopeSql(filters.eventName)}
                 ${filterStr}
             GROUP BY _bucket, isVisitor, isBounce
             ORDER BY _bucket ASC`;
@@ -334,7 +409,7 @@ export class AnalyticsEngineAPI {
 
     async getCounts(
         siteId: string,
-        interval: string,
+        interval: TimeSelection,
         tz?: string,
         filters: SearchFilters = {},
     ) {
@@ -354,6 +429,7 @@ export class AnalyticsEngineAPI {
                 ${ColumnMappings.bounce} as isBounce
             FROM metricsDataset
             WHERE timestamp >= ${startIntervalSql} AND timestamp < ${endIntervalSql}
+                ${eventScopeSql(filters.eventName)}
                 ${filterStr}
             AND ${siteIdColumn} = '${siteId}'
             GROUP BY isVisitor, isBounce
@@ -400,7 +476,7 @@ export class AnalyticsEngineAPI {
     async getVisitorCountByColumn<T extends keyof typeof ColumnMappings>(
         siteId: string,
         column: T,
-        interval: string,
+        interval: TimeSelection,
         tz?: string,
         filters: SearchFilters = {},
         page: number = 1,
@@ -420,6 +496,7 @@ export class AnalyticsEngineAPI {
             WHERE timestamp >= ${startIntervalSql} AND timestamp < ${endIntervalSql}
                 AND ${ColumnMappings.newVisitor} = 1
                 AND ${ColumnMappings.siteId} = '${siteId}'
+                ${eventScopeSql(filters.eventName)}
                 ${filterStr}
             GROUP BY ${_column}
             ORDER BY count DESC
@@ -494,6 +571,7 @@ export class AnalyticsEngineAPI {
                 ${columnsStrWithAliases}
             FROM metricsDataset
             WHERE timestamp >= toDateTime('${startDateTimeSql}') AND timestamp < toDateTime('${endDateTimeSql}')
+                ${eventScopeSql()}
             GROUP BY timestamp,
                 ${ColumnMappings.siteId}, 
                 ${ColumnMappings.newVisitor}, 
@@ -545,7 +623,7 @@ export class AnalyticsEngineAPI {
     async getAllCountsByColumn<T extends keyof typeof ColumnMappings>(
         siteId: string,
         column: T,
-        interval: string,
+        interval: TimeSelection,
         tz?: string,
         filters: SearchFilters = {},
         page: number = 1,
@@ -588,6 +666,7 @@ export class AnalyticsEngineAPI {
             WHERE timestamp >= ${startIntervalSql} AND timestamp < ${endIntervalSql}
                 AND ${ColumnMappings.newVisitor} = 0
                 AND ${ColumnMappings.siteId} = '${siteId}'
+                ${eventScopeSql(filters.eventName)}
                 ${filterStr}
             GROUP BY ${_column}, ${ColumnMappings.newVisitor}
             ORDER BY count DESC
@@ -657,7 +736,7 @@ export class AnalyticsEngineAPI {
 
     async getCountByPath(
         siteId: string,
-        interval: string,
+        interval: TimeSelection,
         tz?: string,
         filters: SearchFilters = {},
         page: number = 1,
@@ -684,7 +763,7 @@ export class AnalyticsEngineAPI {
 
     async getCountByCountry(
         siteId: string,
-        interval: string,
+        interval: TimeSelection,
         tz?: string,
         filters: SearchFilters = {},
         page: number = 1,
@@ -701,7 +780,7 @@ export class AnalyticsEngineAPI {
 
     async getCountByReferrer(
         siteId: string,
-        interval: string,
+        interval: TimeSelection,
         tz?: string,
         filters: SearchFilters = {},
         page: number = 1,
@@ -728,7 +807,7 @@ export class AnalyticsEngineAPI {
 
     async getCountByBrowser(
         siteId: string,
-        interval: string,
+        interval: TimeSelection,
         tz?: string,
         filters: SearchFilters = {},
         page: number = 1,
@@ -745,7 +824,7 @@ export class AnalyticsEngineAPI {
 
     async getCountByBrowserVersion(
         siteId: string,
-        interval: string,
+        interval: TimeSelection,
         tz?: string,
         filters: SearchFilters = {},
         page: number = 1,
@@ -762,7 +841,7 @@ export class AnalyticsEngineAPI {
 
     async getCountByDeviceModel(
         siteId: string,
-        interval: string,
+        interval: TimeSelection,
         tz?: string,
         filters: SearchFilters = {},
         page: number = 1,
@@ -779,7 +858,7 @@ export class AnalyticsEngineAPI {
 
     async getCountByDeviceType(
         siteId: string,
-        interval: string,
+        interval: TimeSelection,
         tz?: string,
         filters: SearchFilters = {},
         page: number = 1,
@@ -796,7 +875,7 @@ export class AnalyticsEngineAPI {
 
     async getCountByUtmSource(
         siteId: string,
-        interval: string,
+        interval: TimeSelection,
         tz?: string,
         filters: SearchFilters = {},
         page: number = 1,
@@ -813,7 +892,7 @@ export class AnalyticsEngineAPI {
 
     async getCountByUtmMedium(
         siteId: string,
-        interval: string,
+        interval: TimeSelection,
         tz?: string,
         filters: SearchFilters = {},
         page: number = 1,
@@ -830,7 +909,7 @@ export class AnalyticsEngineAPI {
 
     async getCountByUtmCampaign(
         siteId: string,
-        interval: string,
+        interval: TimeSelection,
         tz?: string,
         filters: SearchFilters = {},
         page: number = 1,
@@ -847,7 +926,7 @@ export class AnalyticsEngineAPI {
 
     async getCountByUtmTerm(
         siteId: string,
-        interval: string,
+        interval: TimeSelection,
         tz?: string,
         filters: SearchFilters = {},
         page: number = 1,
@@ -864,7 +943,7 @@ export class AnalyticsEngineAPI {
 
     async getCountByUtmContent(
         siteId: string,
-        interval: string,
+        interval: TimeSelection,
         tz?: string,
         filters: SearchFilters = {},
         page: number = 1,
@@ -879,8 +958,12 @@ export class AnalyticsEngineAPI {
         );
     }
 
-    async getSitesOrderedByHits(interval: string, limit?: number) {
+    async getSitesOrderedByHits(interval: TimeSelection, limit?: number) {
         // defaults to 1 day if not specified
+
+        // NOTE: intentionally NOT scoped to pageviews. This populates the site
+        //       dropdown, and a site that only ever emits custom events should
+        //       still be listed. The counts are used for ordering only.
 
         limit = limit || 10;
 
@@ -938,6 +1021,7 @@ export class AnalyticsEngineAPI {
                 ${ColumnMappings.bounce} as isBounce
             FROM metricsDataset
             WHERE ${ColumnMappings.siteId} = '${siteId}'
+                ${eventScopeSql()}
             GROUP by isBounce
         `;
 

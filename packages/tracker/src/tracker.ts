@@ -45,6 +45,18 @@ function init() {
         reporterUrl,
         autoTrackPageviews: true,
     });
+
+    // Expose the API on the global so script-tag (CDN) users can record custom
+    // events, e.g. window.counterscale.trackEvent("playback_started", {...}).
+    // NOTE: must happen after getLegacySiteId() has drained the legacy queue.
+    //       Spreads the existing global so the legacy `q` array survives.
+    window.counterscale = {
+        ...(window.counterscale || {}),
+        init: Counterscale.init,
+        trackPageview: Counterscale.trackPageview,
+        trackEvent: Counterscale.trackEvent,
+        cleanup: Counterscale.cleanup,
+    };
 }
 
 (function () {

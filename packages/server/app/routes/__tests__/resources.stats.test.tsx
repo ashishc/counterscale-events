@@ -48,9 +48,10 @@ describe("resources.stats loader", () => {
         const response = await loader({ context, request } as any);
         const data = await response;
 
+        // every card now queries one resolved absolute window, not a preset
         expect(mockGetCounts).toHaveBeenCalledWith(
             "test-site",
-            "24h",
+            { start: expect.any(Date), end: expect.any(Date) },
             "UTC",
             expect.any(Object),
         );

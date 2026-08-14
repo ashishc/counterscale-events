@@ -4,8 +4,14 @@ export type CollectRequestParams = {
     r: string; // referrer
     sid: string; // siteId
     ht?: string; // hit type
+    e?: string; // custom event name (absent/empty means pageview)
+    ep?: string; // custom event properties, JSON-encoded
+    ev?: string; // custom event numeric value
     [key: string]: string | undefined; // Allow additional string properties
 } & UtmParams;
+
+/** Arbitrary properties attached to a custom event. */
+export type EventProps = Record<string, string | number | boolean>;
 
 export type UtmParams = {
     us?: string; // utm_source

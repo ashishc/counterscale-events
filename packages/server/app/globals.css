@@ -4,6 +4,8 @@
 
 @layer base {
     :root {
+        color-scheme: light;
+
         --background: 42 69% 85%;
         --foreground: 164 14% 21%;
 
@@ -38,34 +40,55 @@
         --radius: 0.5rem;
     }
 
+    /**
+     * Dark mode is SELECTED for a warm near-black surface, not derived by
+     * inverting the light theme. The previous values here were the stock shadcn
+     * slate defaults, which (a) discarded Counterscale's warm cream/orange
+     * identity for a cold navy, (b) set --card identical to --background so
+     * cards had no surface separation from the page, and (c) omitted --barchart
+     * and --palette-darkgrey entirely, so table row bars fell back to the light
+     * theme's pale orange against near-black.
+     *
+     * The chart surface here is --card (33 12% 12% = #221f1b); the chart series
+     * colors in app/lib/theme.ts were validated against exactly that value.
+     */
     .dark {
-        --background: 222.2 84% 4.9%;
-        --foreground: 210 40% 98%;
+        color-scheme: dark;
 
-        --card: 222.2 84% 4.9%;
-        --card-foreground: 210 40% 98%;
+        --background: 33 12% 8%;
+        --foreground: 40 25% 92%;
 
-        --popover: 222.2 84% 4.9%;
-        --popover-foreground: 210 40% 98%;
+        --card: 33 12% 12%;
+        --card-foreground: 40 25% 92%;
 
-        --primary: 210 40% 98%;
-        --primary-foreground: 222.2 47.4% 11.2%;
+        --popover: 33 12% 12%;
+        --popover-foreground: 40 25% 92%;
 
-        --secondary: 217.2 32.6% 17.5%;
-        --secondary-foreground: 210 40% 98%;
+        /* brand orange, stepped for the dark surface */
+        --primary: 15 88% 62%;
+        --primary-foreground: 20 25% 10%;
 
-        --muted: 217.2 32.6% 17.5%;
-        --muted-foreground: 215 20.2% 65.1%;
+        --secondary: 33 10% 18%;
+        --secondary-foreground: 40 25% 92%;
 
-        --accent: 217.2 32.6% 17.5%;
-        --accent-foreground: 210 40% 98%;
+        --muted: 33 10% 18%;
+        --muted-foreground: 38 12% 68%;
 
-        --destructive: 0 62.8% 30.6%;
-        --destructive-foreground: 210 40% 98%;
+        --accent: 33 10% 22%;
+        --accent-foreground: 40 25% 92%;
 
-        --border: 217.2 32.6% 17.5%;
-        --input: 217.2 32.6% 17.5%;
-        --ring: 212.7 26.8% 83.9%;
+        --destructive: 0 62% 45%;
+        --destructive-foreground: 40 25% 96%;
+
+        --border: 22 12% 26%;
+        --input: 22 12% 26%;
+        --ring: 15 88% 62%;
+
+        /* table row bar fill -- muted so it reads as a background, not a mark */
+        --barchart: 24 55% 28%;
+
+        /* teal accent, lightened to stay legible on the dark surface */
+        --palette-darkgrey: 165 18% 62%;
     }
 }
 
@@ -76,5 +99,21 @@
 
     body {
         @apply bg-background text-foreground;
+    }
+}
+
+@layer components {
+    /**
+     * The GitHub mark ships as a black SVG. Light mode tints it to the brand's
+     * dark teal; dark mode needs the opposite direction. Previously this was an
+     * inline style attribute on the <img>, which no theme could override.
+     */
+    .gh-logo {
+        filter: invert(21%) sepia(27%) saturate(271%) hue-rotate(113deg)
+            brightness(97%) contrast(97%);
+    }
+
+    .dark .gh-logo {
+        filter: invert(85%) sepia(6%) saturate(220%) brightness(95%);
     }
 }

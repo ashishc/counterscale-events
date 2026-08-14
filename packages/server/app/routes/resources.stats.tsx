@@ -1,29 +1,30 @@
 import type { LoaderFunctionArgs } from "react-router";
-import {
-    getDateTimeRange,
-    getFiltersFromSearchParams,
-    paramsFromUrl,
-} from "~/lib/utils";
+import { getFiltersFromSearchParams, paramsFromUrl } from "~/lib/utils";
 import { useEffect } from "react";
 import { useFetcher } from "react-router";
 import { Card } from "~/components/ui/card";
 import { SearchFilters } from "~/lib/types";
 import { requireAuth } from "~/lib/auth";
+import { useTimeframeParams } from "~/lib/timeframe-context";
+import { resolveTimeframeFromParams } from "~/lib/timeframe";
 
 export async function loader({ context, request }: LoaderFunctionArgs) {
     await requireAuth(request, context.cloudflare.env);
     const { analyticsEngine } = context;
-    const { interval, site } = paramsFromUrl(request.url);
+    const { site } = paramsFromUrl(request.url);
     const url = new URL(request.url);
     const tz = url.searchParams.get("timezone") || "UTC";
     const filters = getFiltersFromSearchParams(url.searchParams);
+    // absolute window shared by every card on the page
+    const { start, end } = resolveTimeframeFromParams(url.searchParams);
 
     // intentionally parallelize queries by deferring await
     const earliestEvents = analyticsEngine.getEarliestEvents(site);
-    const counts = await analyticsEngine.getCounts(site, interval, tz, filters);
+    const counts = await analyticsEngine.getCounts(site, { start, end }, tz, filters);
 
     const { earliestEvent, earliestBounce } = await earliestEvents;
-    const { startDate } = getDateTimeRange(interval, tz);
+    // same window the counts were queried over
+    const startDate = start;
 
     // FOR BACKWARDS COMPAT, ONLY SHOW BOUNCE RATE IF WE HAVE DATE FOR THE ENTIRE QUERY PERIOD
     // -----------------------------------------------------------------------------
@@ -51,6 +52,10 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
         visitors: counts.visitors,
         bounceRate: bounceRate,
         hasSufficientBounceData,
+        // Under an event scope, `views` is the event count and visitors/bounce
+        // are structurally zero (event rows carry newVisitor = 0, bounce = 0),
+        // so the tiles switch to a single meaningful number.
+        eventName: filters.eventName,
     };
 }
 
@@ -66,8 +71,11 @@ export const StatsCard = ({
     timezone: string;
 }) => {
     const dataFetcher = useFetcher<typeof loader>();
+    const timeframeParams = useTimeframeParams();
+    // serialized so an unmemoized provider value cannot cause a refetch loop
+    const timeframeKey = JSON.stringify(timeframeParams);
 
-    const { views, visitors, bounceRate, hasSufficientBounceData } =
+    const { views, visitors, bounceRate, hasSufficientBounceData, eventName } =
         dataFetcher.data || {};
     const countFormatter = Intl.NumberFormat("en", { notation: "compact" });
 
@@ -76,6 +84,7 @@ export const StatsCard = ({
             site: siteId,
             interval,
             timezone,
+            ...timeframeParams,
             ...filters,
         };
 
@@ -85,7 +94,22 @@ export const StatsCard = ({
         });
         // NOTE: dataFetcher is intentionally omitted from the useEffect dependency array
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [siteId, interval, filters, timezone]);
+    }, [siteId, interval, filters, timezone, timeframeKey]);
+
+    if (eventName) {
+        return (
+            <Card>
+                <div className="p-4 pl-6">
+                    <div className="text-md sm:text-lg truncate">
+                        <span className="font-medium">{eventName}</span> events
+                    </div>
+                    <div className="text-4xl tabular-nums">
+                        {views ? countFormatter.format(views) : "-"}
+                    </div>
+                </div>
+            </Card>
+        );
+    }
 
     return (
         <Card>

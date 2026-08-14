@@ -11,6 +11,8 @@ export interface SearchFilters {
     utmCampaign?: string;
     utmTerm?: string;
     utmContent?: string;
+    // scopes the dashboard to a single custom event instead of pageviews
+    eventName?: string;
 }
 
 export interface User {

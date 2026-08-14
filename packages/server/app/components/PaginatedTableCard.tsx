@@ -4,6 +4,7 @@ import TableCard from "~/components/TableCard";
 import { Card } from "./ui/card";
 import PaginationButtons from "./PaginationButtons";
 import { SearchFilters } from "~/lib/types";
+import { useTimeframeParams } from "~/lib/timeframe-context";
 
 interface PaginatedTableCardProps {
     siteId: string;
@@ -30,12 +31,17 @@ const PaginatedTableCard = ({
 }: PaginatedTableCardProps) => {
     const countsByProperty = dataFetcher.data?.countsByProperty || [];
     const [page, setPage] = useState(1);
+    // without these the loader resolves the default window, not the chosen one
+    const timeframeParams = useTimeframeParams();
+    // serialized so an unmemoized provider value cannot cause a refetch loop
+    const timeframeKey = JSON.stringify(timeframeParams);
 
     useEffect(() => {
         const params = {
             site: siteId,
             interval,
             timezone,
+            ...timeframeParams,
             ...filters,
             page,
         };
@@ -46,7 +52,7 @@ const PaginatedTableCard = ({
         });
         // NOTE: dataFetcher is intentionally omitted from the useEffect dependency array
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [loaderUrl, siteId, interval, filters, timezone, page]); //
+    }, [loaderUrl, siteId, interval, filters, timezone, page, timeframeKey]); //
 
     function handlePagination(page: number) {
         setPage(page);

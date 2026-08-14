@@ -1,5 +1,39 @@
-import type { CollectRequestParams, UtmParams } from "./types";
+import type { CollectRequestParams, EventProps, UtmParams } from "./types";
 import { queryParamStringify } from "./utils";
+
+/**
+ * Builds collect params for a custom event.
+ *
+ * NOTE: deliberately does NOT set `ht` (hit type). Custom events must stay out
+ * of the visit/bounce state machine -- see the isEvent branch in the server's
+ * collectRequestHandler.
+ */
+export function buildEventRequestParams(
+    siteId: string,
+    hostname: string,
+    path: string,
+    eventName: string,
+    props?: EventProps,
+    value?: number,
+): CollectRequestParams {
+    const params: CollectRequestParams = {
+        p: path,
+        h: hostname,
+        r: "",
+        sid: siteId,
+        e: eventName,
+    };
+
+    if (props && Object.keys(props).length > 0) {
+        params.ep = JSON.stringify(props);
+    }
+
+    if (typeof value === "number" && isFinite(value)) {
+        params.ev = String(value);
+    }
+
+    return params;
+}
 
 export function buildCollectRequestParams(
     siteId: string,

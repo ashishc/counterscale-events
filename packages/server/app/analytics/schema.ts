@@ -30,6 +30,13 @@ export const ColumnMappings = {
     utmTerm: "blob14",
     utmContent: "blob15",
 
+    // custom event name, e.g. "playback_started". Empty string ("") means this
+    // record is a pageview, which is how pageviews and events are told apart.
+    eventName: "blob16",
+
+    // arbitrary event properties, JSON-encoded, e.g. {"voice":"ryan"}
+    eventProps: "blob17",
+
     /**
      * doubles
      */
@@ -42,4 +49,41 @@ export const ColumnMappings = {
 
     // this record is the bounce value
     bounce: "double3",
+
+    // optional numeric value attached to a custom event, e.g. duration in ms
+    eventValue: "double4",
 } as const;
+
+// Analytics Engine caps combined blobs at 16KB per data point, so event strings
+// are length-capped.
+export const MAX_EVENT_NAME_LENGTH = 128;
+export const MAX_EVENT_PROPS_LENGTH = 1024;
+
+/**
+ * Event names are the ONLY event field interpolated into SQL (see eventScopeSql
+ * and eventsOnlySql). The Analytics Engine SQL API has no parameterized queries,
+ * and its docs do not specify a string-literal escape syntax -- neither \' nor
+ * '' is documented -- so rather than guess at an escape scheme we guarantee a
+ * quote can never reach the query layer. Event names are developer-chosen
+ * identifiers, so this costs nothing in practice.
+ *
+ * Event PROPS are deliberately not sanitized this way: they are never
+ * interpolated, so they are stored verbatim and stay valid JSON.
+ */
+export function sanitizeEventName(value: string): string {
+    return value.replace(/['"\\]/g, "").slice(0, MAX_EVENT_NAME_LENGTH);
+}
+
+/**
+ * SQL predicate that scopes a query to pageviews only (i.e. excludes custom
+ * events), or to a single named event if an eventName filter is active.
+ *
+ * IMPORTANT: every query that counts rows must include this, otherwise custom
+ * events inflate pageview/view counts. See getCounts, getViewsGroupedByInterval, etc.
+ */
+export function eventScopeSql(eventName?: string) {
+    if (!eventName) {
+        return `AND ${ColumnMappings.eventName} = ''`;
+    }
+    return `AND ${ColumnMappings.eventName} = '${sanitizeEventName(eventName)}'`;
+}

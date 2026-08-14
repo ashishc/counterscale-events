@@ -32,6 +32,7 @@ interface SearchFilters {
     utmCampaign?: string;
     utmTerm?: string;
     utmContent?: string;
+    eventName?: string;
 }
 
 export function getFiltersFromSearchParams(searchParams: URLSearchParams) {
@@ -70,6 +71,9 @@ export function getFiltersFromSearchParams(searchParams: URLSearchParams) {
     if (searchParams.has("utmContent")) {
         filters.utmContent = searchParams.get("utmContent") || "";
     }
+    if (searchParams.has("eventName")) {
+        filters.eventName = searchParams.get("eventName") || "";
+    }
 
     return filters;
 }
@@ -85,6 +89,8 @@ export function getUserTimezone(): string {
 
 export function getIntervalType(interval: string): "DAY" | "HOUR" {
     switch (interval) {
+        case "60m":
+        case "6h":
         case "today":
         case "yesterday":
         case "1d":
@@ -101,6 +107,21 @@ export function getIntervalType(interval: string): "DAY" | "HOUR" {
 export function getDateTimeRange(interval: string, tz: string) {
     let localDateTime = dayjs().utc();
     let localEndDateTime: dayjs.Dayjs | undefined;
+
+    // short, sub-day ranges -- these are what make minute-level buckets useful
+    if (interval === "60m") {
+        return {
+            startDate: dayjs().utc().subtract(60, "minutes").toDate(),
+            endDate: dayjs().utc().toDate(),
+        };
+    }
+
+    if (interval === "6h") {
+        return {
+            startDate: dayjs().utc().subtract(6, "hours").toDate(),
+            endDate: dayjs().utc().toDate(),
+        };
+    }
 
     if (interval === "today") {
         localDateTime = localDateTime.tz(tz).startOf("day");

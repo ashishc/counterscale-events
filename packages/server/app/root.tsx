@@ -11,6 +11,8 @@ import {
     useLoaderData,
 } from "react-router";
 import { getUser, isAuthEnabled } from "~/lib/auth";
+import { THEME_INIT_SCRIPT } from "~/lib/theme";
+import ThemeToggle from "~/components/ThemeToggle";
 
 export const links: LinksFunction = () => [{ rel: "stylesheet", href: styles }];
 
@@ -79,7 +81,13 @@ export const Layout = ({ children = [] }: { children: React.ReactNode }) => {
                 />
                 <link rel="icon" type="image/x-icon" href="/favicon.png" />
                 <meta name="robots" content="noindex" />
-                
+
+                {/* Sets the theme class before first paint, so there is no flash
+                    of the wrong theme. Must stay in <head>, ahead of the CSS. */}
+                <script
+                    dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }}
+                />
+
                 <meta property="og:url" content={data.url} />
                 <meta property="og:type" content="website" />
                 <meta property="og:title" content="Counterscale" />
@@ -164,13 +172,12 @@ export default function App() {
                             className="w-6 ml-2"
                         >
                             <img
+                                className="gh-logo"
                                 src="/github-mark.svg"
                                 alt="GitHub Logo"
-                                style={{
-                                    filter: "invert(21%) sepia(27%) saturate(271%) hue-rotate(113deg) brightness(97%) contrast(97%)",
-                                }}
                             />
                         </a>
+                        <ThemeToggle />
                     </div>
                 </nav>
             </header>

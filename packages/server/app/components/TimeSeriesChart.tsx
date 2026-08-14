@@ -12,6 +12,8 @@ import {
 import { useMemo } from "react";
 
 import { Card } from "./ui/card";
+import { useTheme } from "./ThemeToggle";
+import { CHART_COLORS } from "~/lib/theme";
 
 interface TimeSeriesChartProps {
     data: Array<{
@@ -21,6 +23,56 @@ interface TimeSeriesChartProps {
         bounceRate: number;
     }>;
     intervalType?: string;
+    /**
+     * When set, the dashboard is scoped to a single custom event and the chart
+     * plots just that event's count over time.
+     *
+     * This is not cosmetic: event rows are written with newVisitor = 0 and
+     * bounce = 0, so "visitors" and "bounce rate" are structurally always zero
+     * under an event scope. Plotting them would draw two flat lines along the
+     * axis that look like real measurements of zero. Dropping them also removes
+     * the second (hidden) y-axis, so this view has a single scale.
+     */
+    eventName?: string;
+    /** e.g. "per 5 minutes" -- names the bucket size in the caption */
+    bucketCaption?: string;
+}
+
+/**
+ * The plot bleeds to the card edges via negative margins applied to the plot
+ * wrapper only (see PLOT_BLEED). Header rows therefore need no compensation --
+ * they sit in normal card padding. Previously the bleed lived on the card's
+ * wrapper, which dragged these text rows outside the card and clipped them.
+ */
+const HEADER_INSET = "px-2";
+
+/** Negative margins that let the plot reach the card edges. */
+const PLOT_BLEED = "-mx-10 -mb-4 sm:-mx-6 sm:-mb-2";
+
+const TWO_DIGIT = (n: number) => String(n).padStart(2, "0");
+
+/** Formats an instant as `DD MM YYYY HH:MM` in local time. */
+export function formatWindowStamp(date: Date): string {
+    return (
+        `${TWO_DIGIT(date.getDate())} ${TWO_DIGIT(date.getMonth() + 1)} ` +
+        `${date.getFullYear()} ${TWO_DIGIT(date.getHours())}:${TWO_DIGIT(date.getMinutes())}`
+    );
+}
+
+/** Human duration between two instants, e.g. "1 hour", "6 hours", "7 days". */
+export function formatDuration(from: Date, to: Date): string {
+    const minutes = Math.max(0, Math.round((to.getTime() - from.getTime()) / 60000));
+
+    const plural = (n: number, unit: string) =>
+        `${n} ${unit}${n === 1 ? "" : "s"}`;
+
+    if (minutes < 60) return plural(minutes, "minute");
+    if (minutes < 60 * 24) {
+        const hours = Math.round(minutes / 60);
+        return plural(hours, "hour");
+    }
+    const days = Math.round(minutes / (60 * 24));
+    return plural(days, "day");
 }
 
 function dateStringToLocalDateObj(dateString: string): Date {
@@ -29,8 +81,28 @@ function dateStringToLocalDateObj(dateString: string): Date {
     return date;
 }
 
+/** A color swatch beside a label -- identity is never carried by the text color. */
+function TooltipRow({
+    color,
+    children,
+}: {
+    color: string;
+    children: React.ReactNode;
+}) {
+    return (
+        <div className="flex items-center gap-2">
+            <span
+                aria-hidden="true"
+                className="inline-block w-2.5 h-2.5 rounded-sm shrink-0"
+                style={{ backgroundColor: color }}
+            />
+            <span className="tabular-nums">{children}</span>
+        </div>
+    );
+}
+
 function CustomTooltip(props: any) {
-    const { active, payload, label } = props;
+    const { active, payload, label, colors, eventName } = props;
 
     const date = dateStringToLocalDateObj(label);
 
@@ -43,20 +115,25 @@ function CustomTooltip(props: any) {
     });
     if (active && payload && payload.length) {
         return (
-            <Card className="p-2 shadow-lg leading-normal">
-                <div className="font-semibold">{formattedDate}</div>
-                <div className="before:content-['•'] before:text-border before:font-bold">
-                    {" "}
-                    {`${payload[1].value} visitors`}
-                </div>
-                <div className="before:content-['•'] before:text-barchart before:font-bold">
-                    {" "}
-                    {`${payload[0].value} views`}
-                </div>
-                <div className="before:content-['•'] before:text-paldarkgrey before:font-bold">
-                    {" "}
-                    {`${payload[2].value}% bounce rate`}
-                </div>
+            <Card className="p-2 shadow-lg leading-normal bg-card">
+                <div className="font-semibold mb-1">{formattedDate}</div>
+                {eventName ? (
+                    <TooltipRow color={colors.views}>
+                        {`${payload[0].value} ${eventName}`}
+                    </TooltipRow>
+                ) : (
+                    <>
+                        <TooltipRow color={colors.visitors}>
+                            {`${payload[1].value} visitors`}
+                        </TooltipRow>
+                        <TooltipRow color={colors.views}>
+                            {`${payload[0].value} views`}
+                        </TooltipRow>
+                        <TooltipRow color={colors.bounceRate}>
+                            {`${payload[2].value}% bounce rate`}
+                        </TooltipRow>
+                    </>
+                )}
             </Card>
         );
     } else {
@@ -64,10 +141,58 @@ function CustomTooltip(props: any) {
     }
 }
 
+/**
+ * Legend for the three series. The data-viz rules require a legend whenever
+ * there are >= 2 series, so identity never rests on color alone -- this chart
+ * previously had none, leaving the tooltip as the only way to tell the two
+ * (near-identical orange) areas apart.
+ */
+function ChartLegend({
+    colors,
+}: {
+    colors: (typeof CHART_COLORS)[keyof typeof CHART_COLORS];
+}) {
+    const items = [
+        { label: "Visitors", color: colors.visitors },
+        { label: "Views", color: colors.views },
+        { label: "Bounce rate", color: colors.bounceRate },
+    ];
+
+    return (
+        <ul
+            className={`flex flex-wrap gap-x-4 gap-y-1 justify-end text-sm text-muted-foreground ${HEADER_INSET}`}
+        >
+            {items.map((item) => (
+                <li key={item.label} className="flex items-center gap-1.5">
+                    <span
+                        aria-hidden="true"
+                        className="inline-block w-2.5 h-2.5 rounded-sm"
+                        style={{ backgroundColor: item.color }}
+                    />
+                    {item.label}
+                </li>
+            ))}
+        </ul>
+    );
+}
+
 export default function TimeSeriesChart({
     data,
     intervalType,
+    eventName,
+    bucketCaption,
 }: TimeSeriesChartProps) {
+    const colors = CHART_COLORS[useTheme()];
+
+    // Whether the window crosses a date boundary decides how much a tick has to
+    // say. Within one day a clock time is unambiguous; across days it is not.
+    const spansMultipleDays = useMemo(() => {
+        if (data.length === 0) return false;
+        const first = dateStringToLocalDateObj(data[0].date);
+        const last = dateStringToLocalDateObj(data[data.length - 1].date);
+        return first.toDateString() !== last.toDateString();
+    }, [data]);
+
     function xAxisDateFormatter(date: string): string {
         const dateObj = dateStringToLocalDateObj(date);
 
@@ -79,10 +204,18 @@ export default function TimeSeriesChart({
                     day: "numeric",
                 });
             case "HOUR":
-                return dateObj.toLocaleTimeString("en-us", {
-                    hour: "numeric",
-                    minute: "numeric",
-                });
+            case "MINUTE": {
+                const time = `${TWO_DIGIT(dateObj.getHours())}:${TWO_DIGIT(
+                    dateObj.getMinutes(),
+                )}`;
+                // A bare clock time is ambiguous once the window crosses midnight,
+                // so prefix the day only when it actually does.
+                return spansMultipleDays
+                    ? `${TWO_DIGIT(dateObj.getDate())}/${TWO_DIGIT(
+                          dateObj.getMonth() + 1,
+                      )} ${time}`
+                    : time;
+            }
             default:
                 throw new Error("Invalid interval type");
         }
@@ -126,7 +259,26 @@ export default function TimeSeriesChart({
         return null;
     }
 
+
     return (
+        <div className="flex flex-col h-full">
+            {/* One series needs no legend box -- the caption names it. */}
+            {eventName ? (
+                <div className={`text-sm text-muted-foreground truncate ${HEADER_INSET}`}>
+                    <span
+                        aria-hidden="true"
+                        className="inline-block w-2.5 h-2.5 rounded-sm mr-1.5 align-[-1px]"
+                        style={{ backgroundColor: colors.views }}
+                    />
+                    <span className="font-medium text-foreground">
+                        {eventName}
+                    </span>{" "}
+                    {bucketCaption ?? ""}
+                </div>
+            ) : (
+                <ChartLegend colors={colors} />
+            )}
+            <div className={`flex-1 min-h-0 ${PLOT_BLEED}`}>
         <ResponsiveContainer width="100%" height="100%" minWidth={100}>
             <ComposedChart
                 width={500}
@@ -139,14 +291,21 @@ export default function TimeSeriesChart({
                     bottom: 0,
                 }}
             >
-                <CartesianGrid strokeDasharray="3 3" />
+                {/* recessive hairline grid: visible enough to read values against,
+                    never competing with the marks */}
+                <CartesianGrid
+                    strokeDasharray="3 3"
+                    stroke={colors.grid}
+                    vertical={false}
+                />
                 <XAxis
                     dataKey="date"
                     // tickLine={false}
                     tickMargin={8}
                     ticks={xAxisTicks}
                     tickFormatter={xAxisDateFormatter}
-                    tick={{ fill: "grey", fontSize: 14 }}
+                    stroke={colors.grid}
+                    tick={{ fill: colors.axis, fontSize: 14 }}
                 />
 
                 {/* manually setting maxViews vs using recharts "dataMax" key cause it doesnt seem to work */}
@@ -157,40 +316,63 @@ export default function TimeSeriesChart({
                     tickLine={false}
                     tickMargin={5}
                     ticks={yAxisCountTicks}
-                    tick={{ fill: "grey", fontSize: 14 }}
+                    stroke={colors.grid}
+                    tick={{ fill: colors.axis, fontSize: 14 }}
                 />
-                <YAxis
-                    yAxisId="bounceRate"
-                    dataKey="bounceRate"
-                    domain={[0, 120]}
-                    hide={true}
+                {/* the bounce-rate axis is a second y-scale, so it only exists
+                    when the bounce series is actually plotted */}
+                {!eventName && (
+                    <YAxis
+                        yAxisId="bounceRate"
+                        dataKey="bounceRate"
+                        domain={[0, 120]}
+                        hide={true}
+                    />
+                )}
+
+                <Tooltip
+                    content={
+                        <CustomTooltip colors={colors} eventName={eventName} />
+                    }
+                    cursor={{ stroke: colors.axis, strokeWidth: 1 }}
                 />
 
-                <Tooltip content={<CustomTooltip />} />
-
-                {/* NOTE: colors defined in globals.css/tailwind.config.js */}
+                {/* NOTE: series colors come from app/lib/theme.ts, which is
+                    validated per mode. Views and visitors were previously two
+                    near-identical oranges sharing one stroke, so the two areas
+                    were effectively indistinguishable. */}
                 <Area
                     yAxisId="count"
                     dataKey="views"
-                    stroke="#F46A3D"
+                    stroke={colors.views}
                     strokeWidth="2"
-                    fill="#F99C35"
+                    fill={colors.views}
+                    fillOpacity={0.25}
                 />
-                <Area
-                    yAxisId="count"
-                    dataKey="visitors"
-                    stroke="#F46A3D"
-                    strokeWidth="2"
-                    fill="#f96d3e"
-                />
-                <Line
-                    yAxisId="bounceRate"
-                    dataKey="bounceRate"
-                    stroke="#56726C"
-                    strokeWidth="2"
-                    dot={false}
-                />
+                {/* Under an event scope, visitors and bounce rate are always
+                    zero by construction -- see the eventName prop docs. */}
+                {!eventName && (
+                    <Area
+                        yAxisId="count"
+                        dataKey="visitors"
+                        stroke={colors.visitors}
+                        strokeWidth="2"
+                        fill={colors.visitors}
+                        fillOpacity={0.35}
+                    />
+                )}
+                {!eventName && (
+                    <Line
+                        yAxisId="bounceRate"
+                        dataKey="bounceRate"
+                        stroke={colors.bounceRate}
+                        strokeWidth="2"
+                        dot={false}
+                    />
+                )}
             </ComposedChart>
         </ResponsiveContainer>
+            </div>
+        </div>
     );
 }

@@ -1,6 +1,6 @@
 import type { ServerClient } from "./client";
 import { makeRequest } from "./request";
-import type { ServerTrackPageviewOpts } from "./types";
+import type { ServerTrackEventOpts, ServerTrackPageviewOpts } from "./types";
 import {
     getHostnameAndPath,
     getReferrer,
@@ -8,7 +8,10 @@ import {
     isLocalhostAddress,
     mergeUtmParams,
 } from "../shared/utils";
-import { buildCollectRequestParams } from "../shared/request";
+import {
+    buildCollectRequestParams,
+    buildEventRequestParams,
+} from "../shared/request";
 import type { UtmParams } from "../shared/types";
 
 function getUtmParamsFromOpts(opts: ServerTrackPageviewOpts): UtmParams {
@@ -21,6 +24,58 @@ function getUtmParamsFromOpts(opts: ServerTrackPageviewOpts): UtmParams {
     if (opts.utmContent) utmParams.uco = opts.utmContent;
 
     return utmParams;
+}
+
+/**
+ * Records a custom event from a server/backend context.
+ *
+ * Unlike trackPageview, `url` is optional -- backend events (e.g.
+ * "subscription_created") often have no page to attribute to.
+ */
+export async function trackEvent(
+    client: ServerClient,
+    eventName: string,
+    opts: ServerTrackEventOpts = {},
+) {
+    if (!eventName) {
+        throw new Error("eventName is required");
+    }
+
+    let hostname = opts.hostname ? `https://${opts.hostname}` : "";
+    let path = "/";
+
+    if (opts.url) {
+        if (opts.url.startsWith("/")) {
+            path = opts.url;
+        } else {
+            try {
+                const parsed = getHostnameAndPath(opts.url);
+                hostname = parsed.hostname;
+                path = parsed.path;
+            } catch {
+                throw new Error(`Invalid URL: ${opts.url}`);
+            }
+        }
+    }
+
+    if (
+        !client.reportOnLocalhost &&
+        hostname &&
+        isLocalhostAddress(new URL(hostname).hostname)
+    ) {
+        return;
+    }
+
+    const requestParams = buildEventRequestParams(
+        client.siteId,
+        hostname,
+        path,
+        eventName,
+        opts.props,
+        opts.value,
+    );
+
+    await makeRequest(client.reporterUrl, requestParams, client.timeout);
 }
 
 export async function trackPageview(

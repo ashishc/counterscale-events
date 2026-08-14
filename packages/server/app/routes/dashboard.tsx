@@ -15,6 +15,7 @@ import {
 } from "~/components/ui/card";
 import { Button } from "~/components/ui/button";
 
+import { useMemo } from "react";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import {
     isRouteErrorResponse,
@@ -27,6 +28,7 @@ import {
 
 import { ReferrerCard } from "./resources.referrer";
 import { PathsCard } from "./resources.paths";
+import { EventsCard } from "./resources.events";
 import { BrowserCard } from "./resources.browser";
 import { BrowserVersionCard } from "./resources.browserversion";
 import { CountryCard } from "./resources.country";
@@ -44,6 +46,13 @@ import {
 } from "~/lib/utils";
 import { SearchFilters } from "~/lib/types";
 import SearchFilterBadges from "~/components/SearchFilterBadges";
+import TimeRangePicker from "~/components/TimeRangePicker";
+import {
+    TimeframeParamsProvider,
+    timeframeParamsFor,
+} from "~/lib/timeframe-context";
+import { resolveTimeframeFromParams, formatStamp } from "~/lib/timeframe";
+import { allowedBucketsForMinutes, resolveBucketForMinutes } from "~/lib/buckets";
 import { TimeSeriesCard } from "./resources.timeseries";
 import { StatsCard } from "./resources.stats";
 import { requireAuth } from "~/lib/auth";
@@ -109,6 +118,13 @@ export const loader = async ({ context, request }: LoaderFunctionArgs) => {
         `${MAX_RETENTION_DAYS}d`,
     );
 
+    const timeframe = resolveTimeframeFromParams(url.searchParams);
+    const bucket = resolveBucketForMinutes(
+        timeframe.minutes,
+        url.searchParams.get("bucket") || undefined,
+    );
+    const points = Math.max(1, Math.round(timeframe.minutes / bucket.minutes));
+
     const intervalType = getIntervalType(interval);
 
     // await all requests to AE then return the results
@@ -123,6 +139,20 @@ export const loader = async ({ context, request }: LoaderFunctionArgs) => {
             intervalType,
             interval,
             filters,
+            // resolved timeframe: the whole page queries this one window
+            timeframe: {
+                mode: timeframe.mode,
+                last: timeframe.last,
+                from: timeframe.from,
+                to: timeframe.to,
+                start: timeframe.start.toISOString(),
+                end: timeframe.end.toISOString(),
+                minutes: timeframe.minutes,
+                error: timeframe.error,
+                label: `${formatStamp(timeframe.start)} \u2192 ${formatStamp(timeframe.end)} \u00b7 ${timeframe.minutes} min \u00b7 ${points} points`,
+            },
+            buckets: allowedBucketsForMinutes(timeframe.minutes),
+            bucketId: bucket.id,
         };
     } catch (err) {
         console.error(err);
@@ -150,13 +180,6 @@ export default function Dashboard() {
         });
     }
 
-    function changeInterval(interval: string) {
-        setSearchParams((prev) => {
-            prev.set("interval", interval);
-            return prev;
-        });
-    }
-
     const handleFilterChange = (filters: SearchFilters) => {
         setSearchParams((prev) => {
             for (const key in filters) {
@@ -171,6 +194,40 @@ export default function Dashboard() {
         });
     };
 
+    // Relative and absolute are mutually exclusive, so each handler clears the
+    // other's params. `bucket` is cleared too: a unit legal for the old window
+    // may be illegal for the new one, and the server would silently substitute.
+    const handleRelativeChange = (amount: number, unit: string) => {
+        setSearchParams((prev) => {
+            prev.set("last", String(amount));
+            prev.set("unit", unit);
+            prev.delete("from");
+            prev.delete("to");
+            prev.delete("interval");
+            prev.delete("bucket");
+            return prev;
+        });
+    };
+
+    const handleAbsoluteChange = (from: string, to: string) => {
+        setSearchParams((prev) => {
+            prev.set("from", from);
+            prev.set("to", to);
+            prev.delete("last");
+            prev.delete("unit");
+            prev.delete("interval");
+            prev.delete("bucket");
+            return prev;
+        });
+    };
+
+    const handleBucketChange = (bucketId: string) => {
+        setSearchParams((prev) => {
+            prev.set("bucket", bucketId);
+            return prev;
+        });
+    };
+
     const handleFilterDelete = (key: string) => {
         setSearchParams((prev) => {
             prev.delete(key);
@@ -180,7 +237,38 @@ export default function Dashboard() {
 
     const userTimezone = getUserTimezone();
 
+    // Defensive: an older/stale loader payload without `timeframe` would
+    // otherwise throw during render and blank the entire dashboard.
+    const timeframe = data.timeframe ?? {
+        mode: "relative" as const,
+        last: { amount: 7, unit: "d" as const },
+        from: undefined,
+        to: undefined,
+        start: undefined,
+        end: undefined,
+        minutes: 7 * 24 * 60,
+        error: undefined,
+        label: undefined,
+    };
+
+    // Every card fetches independently, so the chosen window has to reach each
+    // of them or they silently query the default one.
+    //
+    // MUST be memoized: cards list this object in their fetch effect's deps, and a
+    // fresh identity each render would refetch on every render, forever.
+    const timeframeParams = useMemo(
+        () => timeframeParamsFor(timeframe),
+        [
+            timeframe.mode,
+            timeframe.from,
+            timeframe.to,
+            timeframe.last?.amount,
+            timeframe.last?.unit,
+        ],
+    );
+
     return (
+        <TimeframeParamsProvider value={timeframeParams}>
         <div style={{ fontFamily: "system-ui, sans-serif", lineHeight: "1.8" }}>
             <div className="w-full mb-4 flex gap-4 flex-wrap">
                 <div className="lg:basis-1/5-gap-4 sm:basis-1/4-gap-4 basis-1/2-gap-4">
@@ -205,26 +293,23 @@ export default function Dashboard() {
                     </Select>
                 </div>
 
-                <div className="lg:basis-1/6-gap-4 sm:basis-1/5-gap-4 basis-1/3-gap-4">
-                    <Select
-                        defaultValue={data.interval}
-                        onValueChange={(interval) => changeInterval(interval)}
-                    >
-                        <SelectTrigger>
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="today">Today</SelectItem>
-                            <SelectItem value="yesterday">Yesterday</SelectItem>
-                            <SelectItem value="1d">24 hours</SelectItem>
-                            <SelectItem value="7d">7 days</SelectItem>
-                            <SelectItem value="30d">30 days</SelectItem>
-                            <SelectItem value="90d">90 days</SelectItem>
-                        </SelectContent>
-                    </Select>
-                </div>
+                <TimeRangePicker
+                    mode={timeframe.mode}
+                    last={timeframe.last}
+                    from={timeframe.from}
+                    to={timeframe.to}
+                    windowStart={timeframe.start}
+                    windowEnd={timeframe.end}
+                    windowLabel={timeframe.label}
+                    buckets={data.buckets ?? []}
+                    bucketId={data.bucketId}
+                    error={timeframe.error}
+                    onRelativeChange={handleRelativeChange}
+                    onAbsoluteChange={handleAbsoluteChange}
+                    onBucketChange={handleBucketChange}
+                />
 
-                <div className="basis-auto flex">
+                                <div className="basis-auto flex">
                     <div className="m-auto">
                         <SearchFilterBadges
                             filters={data.filters}
@@ -249,6 +334,7 @@ export default function Dashboard() {
                         interval={data.interval}
                         filters={data.filters}
                         timezone={userTimezone}
+                        bucket={data.bucketId}
                     />
                 </div>
                 <div className="grid md:grid-cols-2 gap-4 mb-4">
@@ -260,6 +346,15 @@ export default function Dashboard() {
                         timezone={userTimezone}
                     />
                     <ReferrerCard
+                        siteId={data.siteId}
+                        interval={data.interval}
+                        filters={data.filters}
+                        onFilterChange={handleFilterChange}
+                        timezone={userTimezone}
+                    />
+                </div>
+                <div className="w-full mb-4">
+                    <EventsCard
                         siteId={data.siteId}
                         interval={data.interval}
                         filters={data.filters}
@@ -346,6 +441,7 @@ export default function Dashboard() {
                 </div>
             </div>
         </div>
+        </TimeframeParamsProvider>
     );
 }
 
