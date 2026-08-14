@@ -1,6 +1,6 @@
 {
     "main": "./workers/app.ts",
-    "name": "counterscale",
+    "name": "analite",
     "compatibility_flags": ["nodejs_compat_v2"],
     "compatibility_date": "2024-12-13",
     "assets": {
@@ -15,8 +15,8 @@
     ],
     "r2_buckets": [
         {
-            "bucket_name": "counterscale-daily-rollups",
-            "preview_bucket_name": "counterscale-daily-rollups-dev",
+            "bucket_name": "analite-daily-rollups",
+            "preview_bucket_name": "analite-daily-rollups-dev",
             "binding": "DAILY_ROLLUPS"
         }
     ],

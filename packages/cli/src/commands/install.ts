@@ -52,10 +52,10 @@ export async function promptPasswordProtection(): Promise<boolean> {
 }
 
 export async function promptDeploy(
-    counterscaleVersion: string,
+    analiteVersion: string,
 ): Promise<boolean> {
     const deploy = await confirm({
-        message: `Do you want to deploy version ${counterscaleVersion} now?`,
+        message: `Do you want to deploy version ${analiteVersion} now?`,
         initialValue: false,
     });
 
@@ -127,7 +127,7 @@ async function tick(fn: () => void): Promise<void> {
 
 /**
  * Main CLI install script, takes various user input (e.g. target worker name, Cloudflare API key, etc.)
- * and installs the CounterScale worker on Cloudflare.
+ * and installs the Analite worker on Cloudflare.
  *
  * @param argv yargs-processed arguments
  * @param serverPkgDir Directory containing the server package
@@ -145,7 +145,7 @@ export async function install(
 
     // Create a temporary directory for our config
     const tmpStagingDir = fs.mkdtempSync(
-        path.join(os.tmpdir(), "counterscale-"),
+        path.join(os.tmpdir(), "analite-"),
     );
     const tmpStagingConfigPath = path.join(tmpStagingDir, "wrangler.json");
 
@@ -288,12 +288,12 @@ Your token needs these permissions:
             const enableAuth = await promptPasswordProtection();
 
             const s = spinner();
-            s.start(`Setting CounterScale Authentication Settings ...`);
+            s.start(`Setting Analite Authentication Settings ...`);
 
             if (enableAuth) {
                 // If auth is enabled, prompt for password and set all required secrets
                 const appPassword = await promptForPassword(
-                    "Enter the password you will use to access the Counterscale Dashboard",
+                    "Enter the password you will use to access the Analite Dashboard",
                 );
                 if (appPassword) {
                     const jwtSecret = generateJWTSecret();
@@ -308,15 +308,15 @@ Your token needs these permissions:
                         })
                     ) {
                         s.stop(
-                            "Setting CounterScale Authentication Settings ... Done!",
+                            "Setting Analite Authentication Settings ... Done!",
                         );
                     } else {
                         s.stop(
-                            "Error setting CounterScale Authentication Settings",
+                            "Error setting Analite Authentication Settings",
                             1,
                         );
                         throw new Error(
-                            "Error setting CounterScale Authentication Settings",
+                            "Error setting Analite Authentication Settings",
                         );
                     }
                 }
@@ -328,15 +328,15 @@ Your token needs these permissions:
                     })
                 ) {
                     s.stop(
-                        "Setting CounterScale Authentication Settings ... Done!",
+                        "Setting Analite Authentication Settings ... Done!",
                     );
                 } else {
                     s.stop(
-                        "Error setting CounterScale Authentication Settings",
+                        "Error setting Analite Authentication Settings",
                         1,
                     );
                     throw new Error(
-                        "Error setting CounterScale Authentication Settings",
+                        "Error setting Analite Authentication Settings",
                     );
                 }
             }
@@ -350,11 +350,11 @@ Your token needs these permissions:
         let deployUrl;
 
         const s = spinner();
-        s.start(`Deploying Counterscale ...`);
+        s.start(`Deploying Analite ...`);
 
         try {
             if (opts.verbose) {
-                s.stop(`Deploying Counterscale ...`);
+                s.stop(`Deploying Analite ...`);
             }
 
             deployUrl = await cloudflare.deploy(
@@ -363,10 +363,10 @@ Your token needs these permissions:
             );
 
             if (!opts.verbose) {
-                s.stop("Deploying Counterscale ... Done.");
+                s.stop("Deploying Analite ... Done.");
             }
         } catch (err) {
-            s.stop("Deploying Counterscale ... Failed!", 1);
+            s.stop("Deploying Analite ... Failed!", 1);
             throw err;
         }
 

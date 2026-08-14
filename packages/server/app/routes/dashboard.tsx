@@ -59,8 +59,8 @@ import { requireAuth } from "~/lib/auth";
 
 export const meta: MetaFunction = () => {
     return [
-        { title: "Counterscale: Web Analytics" },
-        { name: "description", content: "Counterscale: Web Analytics" },
+        { title: "Analite: Web Analytics" },
+        { name: "description", content: "Analite: Web Analytics" },
     ];
 };
 

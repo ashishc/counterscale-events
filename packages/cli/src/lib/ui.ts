@@ -22,11 +22,11 @@ export const highlightTheme = {
 };
 
 export function getTitle(
-    counterscaleVersion: string,
+    analiteVersion: string,
     homepage: string,
 ): string {
     const title = chalk.rgb(...CLI_COLORS.orange)(
-        figlet.textSync("Counterscale", {
+        figlet.textSync("Analite", {
             font: "Slant",
         }),
     );
@@ -34,7 +34,7 @@ export function getTitle(
     const subtitle = [
         chalk.rgb(...CLI_COLORS.tan).underline(homepage),
         "•",
-        chalk.rgb(...CLI_COLORS.tan)(counterscaleVersion),
+        chalk.rgb(...CLI_COLORS.tan)(analiteVersion),
     ].join(" ");
 
     return `${title}\n${subtitle}`;
@@ -47,7 +47,7 @@ export function getScriptSnippet(
     return highlight(
         `
 <script
-    id="counterscale-script"
+    id="analite-script"
     data-site-id="YOUR_UNIQUE_SITE_ID__CHANGE_THIS"
     src="${deployUrl}/${scriptName}.js"
     defer
@@ -58,15 +58,15 @@ export function getScriptSnippet(
 
 export function getPackageSnippet(
     deployUrl: string,
-    counterscaleVersion: string,
+    analiteVersion: string,
 ) {
     return highlight(
         `
-// $ npm install @counterscale/tracker@${counterscaleVersion}
+// $ npm install @analite/tracker@${analiteVersion}
 
-import * as Counterscale from "@counterscale/tracker";
+import * as Analite from "@analite/tracker";
 
-Counterscale.init({
+Analite.init({
     siteId: "YOUR_UNIQUE_SITE_ID__CHANGE_THIS",
     reporterUrl: "${deployUrl}/collect",
 });`,

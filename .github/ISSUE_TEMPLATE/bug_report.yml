@@ -52,11 +52,11 @@ body:
       id: component
       attributes:
           label: Component
-          description: Which part of Counterscale is affected?
+          description: Which part of Analite is affected?
           options:
-              - "@counterscale/server"
-              - "@counterscale/cli"
-              - "@counterscale/tracker"
+              - "@analite/server"
+              - "@analite/cli"
+              - "@analite/tracker"
 
       validations:
           required: true
@@ -69,7 +69,7 @@ body:
           placeholder: |
               - OS: [e.g. macOS, Windows, Linux]
               - Browser: [e.g. Chrome, Firefox, Safari]
-              - Counterscale version: [e.g. 1.0.0]
+              - Analite version: [e.g. 1.0.0]
               - Node.js version: [e.g. 18.17.0]
               - Cloudflare Workers environment: [if applicable]
       validations:

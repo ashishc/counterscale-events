@@ -5,8 +5,8 @@ import { getUser, login, isAuthEnabled } from "~/lib/auth";
 
 export const meta: MetaFunction = () => {
     return [
-        { title: "Counterscale: Web Analytics" },
-        { name: "description", content: "Counterscale: Web Analytics" },
+        { title: "Analite: Web Analytics" },
+        { name: "description", content: "Analite: Web Analytics" },
     ];
 };
 
@@ -50,14 +50,14 @@ export default function Index() {
     return (
         <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-8">
             <img
-                src="/counterscale-logo.webp"
-                alt="CounterScale Logo"
+                src="/analite-logo.webp"
+                alt="Analite Logo"
                 className="w-72"
             />
             <Card className="w-full max-w-md p-8 text-center">
                 <div className="mb-6">
                     <h1 className="text-2xl font-bold text-gray-900 mb-2">
-                        Welcome to Counterscale
+                        Welcome to Analite
                     </h1>
                     <p className="text-gray-600">
                     {!authEnabled 

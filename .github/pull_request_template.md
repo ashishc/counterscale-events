@@ -4,15 +4,15 @@
 
 ## Changes by Package
 
-### @counterscale/cli
+### @analite/cli
 
 <!-- Describe any changes made to the CLI package -->
 
-### @counterscale/server
+### @analite/server
 
 <!-- Describe any changes made to the server package -->
 
-### @counterscale/tracker
+### @analite/tracker
 
 <!-- Describe any changes made to the tracker package -->
 

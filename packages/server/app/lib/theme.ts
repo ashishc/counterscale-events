@@ -1,6 +1,6 @@
 export type Theme = "light" | "dark";
 
-export const THEME_STORAGE_KEY = "counterscale-theme";
+export const THEME_STORAGE_KEY = "analite-theme";
 
 /**
  * Chart series colors.

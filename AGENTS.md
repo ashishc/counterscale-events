@@ -225,14 +225,14 @@ Every API response includes `"sampled": true` as a standing reminder.
 
 ## 6. Emitting events from an app
 
-Client-side, via `@counterscale/tracker`:
+Client-side, via `@analite/tracker`:
 
 ```ts
-import * as Counterscale from "@counterscale/tracker";
+import * as Analite from "@analite/tracker";
 
-Counterscale.init({ siteId: "openaloud.com", reporterUrl: "https://.../collect" });
+Analite.init({ siteId: "openaloud.com", reporterUrl: "https://.../collect" });
 
-Counterscale.trackEvent("playback_started", {
+Analite.trackEvent("playback_started", {
     props: { voice: "ryan", fmt: "epub" },
     value: 820, // e.g. time-to-first-audio in ms
 });
@@ -241,15 +241,15 @@ Counterscale.trackEvent("playback_started", {
 Via the CDN script tag, the same API is on the global:
 
 ```js
-window.counterscale.trackEvent("playback_started", { props: { voice: "ryan" } });
+window.analite.trackEvent("playback_started", { props: { voice: "ryan" } });
 ```
 
-Server-side, via `@counterscale/tracker/server` — `url` is optional, since
+Server-side, via `@analite/tracker/server` — `url` is optional, since
 backend events often have no page:
 
 ```ts
-import * as Counterscale from "@counterscale/tracker/server";
-await Counterscale.trackEvent("subscription_created", { value: 4900 });
+import * as Analite from "@analite/tracker/server";
+await Analite.trackEvent("subscription_created", { value: 4900 });
 ```
 
 ### Rules for instrumenting

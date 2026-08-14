@@ -292,7 +292,7 @@ describe("query string decoding", () => {
 });
 
 describe("end-to-end: a real tracker-emitted URL", () => {
-    // Captured from window.counterscale.trackEvent("playback_started", {
+    // Captured from window.analite.trackEvent("playback_started", {
     //   props: { voice: "ryan", fmt: "epub" }, value: 820
     // }) running in Chrome against the built loader script. Pinned here so a
     // change to either the tracker's encoding or the collector's parsing is caught.

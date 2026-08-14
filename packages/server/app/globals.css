@@ -43,7 +43,7 @@
     /**
      * Dark mode is SELECTED for a warm near-black surface, not derived by
      * inverting the light theme. The previous values here were the stock shadcn
-     * slate defaults, which (a) discarded Counterscale's warm cream/orange
+     * slate defaults, which (a) discarded Analite's warm cream/orange
      * identity for a cold navy, (b) set --card identical to --background so
      * cards had no surface separation from the page, and (c) omitted --barchart
      * and --palette-darkgrey entirely, so table row bars fell back to the light

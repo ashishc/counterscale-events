@@ -1,8 +1,8 @@
 {
-    "name": "@counterscale/cli",
+    "name": "@analite/cli",
     "version": "3.4.1",
-    "descriptrion": "CLI for managing Counterscale deployments",
-    "homepage": "https://counterscale.dev",
+    "descriptrion": "CLI for managing Analite deployments",
+    "homepage": "https://analite.dev",
     "license": "MIT",
     "type": "module",
     "repository": {
@@ -14,7 +14,7 @@
         "node": ">=20.0.0"
     },
     "bin": {
-        "counterscale": "./dist/index.js"
+        "analite": "./dist/index.js"
     },
     "scripts": {
         "build": "tsc --build",
@@ -28,7 +28,7 @@
     },
     "dependencies": {
         "@clack/prompts": "^0.10.0",
-        "@counterscale/server": "workspace:*",
+        "@analite/server": "workspace:*",
         "@types/node": "^22.10.2",
         "bcryptjs": "^3.0.2",
         "chalk": "^5.3.0",
@@ -40,6 +40,7 @@
         "zx": "^8.8.1"
     },
     "devDependencies": {
+        "@analite/eslint-config": "workspace:*",
         "@types/figlet": "^1.5.8",
         "@types/fs-extra": "^11.0.4",
         "@types/inquirer": "^9.0.7",

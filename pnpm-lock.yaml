@@ -29,12 +29,12 @@ importers:
 
   packages/cli:
     dependencies:
+      '@analite/server':
+        specifier: workspace:*
+        version: link:../server
       '@clack/prompts':
         specifier: ^0.10.0
         version: 0.10.0
-      '@counterscale/server':
-        specifier: workspace:*
-        version: link:../server
       '@types/node':
         specifier: ^22.10.2
         version: 22.13.1
@@ -63,6 +63,9 @@ importers:
         specifier: ^8.8.1
         version: 8.8.1
     devDependencies:
+      '@analite/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
       '@types/figlet':
         specifier: ^1.5.8
         version: 1.7.0
@@ -135,12 +138,12 @@ importers:
 
   packages/server:
     dependencies:
+      '@analite/tracker':
+        specifier: workspace:*
+        version: link:../tracker
       '@cloudflare/kv-asset-handler':
         specifier: ^0.3.3
         version: 0.3.4
-      '@counterscale/tracker':
-        specifier: '*'
-        version: 3.2.0
       '@radix-ui/react-select':
         specifier: ^2.1.0
         version: 2.1.5(@types/react-dom@18.3.5(@types/react@18.3.18))(@types/react@18.3.18)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
@@ -199,12 +202,12 @@ importers:
         specifier: ^1.0.38
         version: 1.0.40
     devDependencies:
+      '@analite/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
       '@cloudflare/workers-types':
         specifier: ^4.20250803.0
         version: 4.20250803.0
-      '@counterscale/eslint-config':
-        specifier: workspace:*
-        version: link:../eslint-config
       '@react-router/dev':
         specifier: 7.7.1
         version: 7.7.1(@types/node@22.13.1)(jiti@2.5.1)(react-router@7.7.1(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(tsx@4.20.6)(typescript@5.7.3)(vite@7.2.2(@types/node@22.13.1)(jiti@2.5.1)(tsx@4.20.6)(yaml@2.7.0))(wrangler@4.23.0(@cloudflare/workers-types@4.20250803.0))(yaml@2.7.0)
@@ -286,7 +289,7 @@ importers:
 
   packages/tracker:
     devDependencies:
-      '@counterscale/eslint-config':
+      '@analite/eslint-config':
         specifier: workspace:*
         version: link:../eslint-config
       '@playwright/test':
@@ -545,10 +548,6 @@ packages:
 
   '@cloudflare/workers-types@4.20250803.0':
     resolution: {integrity: sha512-Zgfb9y971379/b0fDvSkH6l830dVDanO5kxUHbg2TI5kQDWMRtFPsAntRtEwRqOU7aFFDrDd4gp/bcs6+ZokUQ==}
-
-  '@counterscale/tracker@3.2.0':
-    resolution: {integrity: sha512-wdVx/PZbAV9OlpoCv3ZXOE/dSvBpz/Uk8xRr+s1xODglG2DpG/5UO9oMxCYs/Fa1581AjMuTURMDlMSq8Y9SUw==}
-    engines: {node: '>=20.0.0'}
 
   '@cspotcode/source-map-support@0.8.1':
     resolution: {integrity: sha512-IchNf6dN4tHoMFIn/7OE8LWZ19Y6q/67Bmf6vnGREv8RSbBVb9LPJxEcnwrcwX6ixSvaiGoomAUvu4YSxXrVgw==}
@@ -5002,8 +5001,6 @@ snapshots:
     optional: true
 
   '@cloudflare/workers-types@4.20250803.0': {}
-
-  '@counterscale/tracker@3.2.0': {}
 
   '@cspotcode/source-map-support@0.8.1':
     dependencies:

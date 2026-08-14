@@ -1,10 +1,10 @@
 "use strict";
 
-import * as Counterscale from "./index";
+import * as Analite from "./index";
 
 function findReporterScript() {
     const el = document.getElementById(
-        "counterscale-script",
+        "analite-script",
     ) as HTMLScriptElement;
     return el;
 }
@@ -17,7 +17,7 @@ function getLegacySiteId(): string | undefined {
     type Command = [CommandName, ...CommandArgs];
 
     let siteId = undefined;
-    const queue = (window.counterscale && window.counterscale.q) || [];
+    const queue = (window.analite && window.analite.q) || [];
     queue.forEach(function (cmd: Command) {
         // only interested in grabbing siteId
         if (cmd[0] === "set" && cmd[1] === "siteId") {
@@ -39,7 +39,7 @@ function init() {
         return;
     }
 
-    Counterscale.init({
+    Analite.init({
         siteId,
         reportOnLocalhost,
         reporterUrl,
@@ -47,15 +47,15 @@ function init() {
     });
 
     // Expose the API on the global so script-tag (CDN) users can record custom
-    // events, e.g. window.counterscale.trackEvent("playback_started", {...}).
+    // events, e.g. window.analite.trackEvent("playback_started", {...}).
     // NOTE: must happen after getLegacySiteId() has drained the legacy queue.
     //       Spreads the existing global so the legacy `q` array survives.
-    window.counterscale = {
-        ...(window.counterscale || {}),
-        init: Counterscale.init,
-        trackPageview: Counterscale.trackPageview,
-        trackEvent: Counterscale.trackEvent,
-        cleanup: Counterscale.cleanup,
+    window.analite = {
+        ...(window.analite || {}),
+        init: Analite.init,
+        trackPageview: Analite.trackPageview,
+        trackEvent: Analite.trackEvent,
+        cleanup: Analite.cleanup,
     };
 }
 

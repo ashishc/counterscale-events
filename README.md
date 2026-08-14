@@ -1,24 +1,26 @@
-# Counterscale
+# Analite
 
-![](/packages/server/public/counterscale-logo-300x300.webp)
+![](/packages/server/public/analite-logo-300x300.webp)
 
-![ci status](https://github.com/benvinegar/counterscale/actions/workflows/ci.yaml/badge.svg)
-[![License](https://img.shields.io/github/license/benvinegar/counterscale)](https://github.com/benvinegar/counterscale/blob/master/LICENSE)
-[![codecov](https://codecov.io/gh/benvinegar/counterscale/graph/badge.svg?token=NUHURNB682)](https://codecov.io/gh/benvinegar/counterscale)
+> Analite is a fork of [Counterscale](https://github.com/benvinegar/counterscale)
+> by Ben Vinegar (MIT), adding **custom event tracking**, a **machine-readable
+> JSON API** for AI agents, **light/dark theming**, and a **relative/absolute
+> timeframe picker** with selectable granularity. Upstream's copyright notice is
+> retained in [LICENSE](LICENSE).
 
-Counterscale is a simple web analytics tracker and dashboard that you self-host on Cloudflare.
+Analite is a simple web analytics tracker and dashboard that you self-host on Cloudflare.
 
 It's designed to be easy to deploy and maintain, and should cost you near-zero to operate – even at high levels of traffic (Cloudflare's [free tier](https://developers.cloudflare.com/workers/platform/pricing/#workers) could hypothetically support up to 100k hits/day).
 
-_Counterscale is sponsored by [Modem, your dev-team's auto-triage PM](https://modem.dev)._
+_Analite is sponsored by [Modem, your dev-team's auto-triage PM](https://modem.dev)._
 
 ## License
 
-Counterscale is free, open source software made available under the MIT license. See: [LICENSE](LICENSE).
+Analite is free, open source software made available under the MIT license. See: [LICENSE](LICENSE).
 
 ## Limitations
 
-Counterscale is powered primarily by Cloudflare Workers and [Workers Analytics Engine](https://developers.cloudflare.com/analytics/analytics-engine/). As of February 2025, Workers Analytics Engine has _maximum 90 days retention_, which means Counterscale can only show the last 90 days of recorded data. We do, however, provide long term storage of your data in an R2 bucket using Apache Arrow files. This long term storage is enabled by default and can be disabled using the CLI.
+Analite is powered primarily by Cloudflare Workers and [Workers Analytics Engine](https://developers.cloudflare.com/analytics/analytics-engine/). As of February 2025, Workers Analytics Engine has _maximum 90 days retention_, which means Analite can only show the last 90 days of recorded data. We do, however, provide long term storage of your data in an R2 bucket using Apache Arrow files. This long term storage is enabled by default and can be disabled using the CLI.
 
 ## Installation
 
@@ -38,7 +40,7 @@ If you don't have one already, [create a Cloudflare account here](https://dash.c
 1. Create a [Cloudflare API token](https://developers.cloudflare.com/fundamentals/api/get-started/create-token/). This token needs `Account.Account Analytics` permissions at a minimum ([screenshot](./docs/api-token.png)).
     - _WARNING: Keep this window open or copy your API token somewhere safe (e.g. a password manager), because if you close this window you will not be able to access this API token again and have to start over._
 
-### Deploy Counterscale
+### Deploy Analite
 
 First, sign into Cloudflare and authorize the Cloudflare CLI (Wrangler) using:
 
@@ -46,10 +48,10 @@ First, sign into Cloudflare and authorize the Cloudflare CLI (Wrangler) using:
 npx wrangler login
 ```
 
-Afterwards, run the Counterscale installer:
+Afterwards, run the Analite installer:
 
 ```bash
-npx @counterscale/cli@latest install
+npx @analite/cli@latest install
 ```
 
 Follow the prompts. You will be asked for the Cloudflare API token you created earlier. You'll also be asked if you want to protect your dashboard with a password:
@@ -59,7 +61,7 @@ Follow the prompts. You will be asked for the Cloudflare API token you created e
 
 Once the script has finished, the server application should be deployed. Visit `https://{subdomain-emitted-during-deploy}.workers.dev` to verify.
 
-NOTE: _If this is your first time deploying Counterscale, it may take take a few minutes before the Worker subdomain becomes live._
+NOTE: _If this is your first time deploying Analite, it may take take a few minutes before the Worker subdomain becomes live._
 
 ### Start Recording Web Traffic from Your Website(s)
 
@@ -67,7 +69,7 @@ You can load the tracking code using one of the following methods:
 
 #### 1. Script Loader (CDN)
 
-When Counterscale is deployed, it makes `tracker.js` available at the URL you deployed to:
+When Analite is deployed, it makes `tracker.js` available at the URL you deployed to:
 
 ```
 https://{subdomain-emitted-during-deploy}.workers.dev/tracker.js
@@ -77,7 +79,7 @@ To start reporting website traffic from your web property, copy/paste the follow
 
 ```html
 <script
-    id="counterscale-script"
+    id="analite-script"
     data-site-id="your-unique-site-id"
     src="https://{subdomain-emitted-during-deploy}.workers.dev/tracker.js"
     defer
@@ -86,18 +88,18 @@ To start reporting website traffic from your web property, copy/paste the follow
 
 #### 2. Package/Module
 
-The Counterscale tracker is published as an npm module:
+The Analite tracker is published as an npm module:
 
 ```bash
-npm install @counterscale/tracker
+npm install @analite/tracker
 ```
 
-Initialize Counterscale with your site ID and the URL of your deployed reporting endpoint:
+Initialize Analite with your site ID and the URL of your deployed reporting endpoint:
 
 ```typescript
-import * as Counterscale from "@counterscale/tracker";
+import * as Analite from "@analite/tracker";
 
-Counterscale.init({
+Analite.init({
     siteId: "your-unique-site-id",
     reporterUrl: "https://{subdomain-emitted-during-deploy}.workers.dev/collect",
 });
@@ -106,8 +108,8 @@ Counterscale.init({
 **Available Methods**
 | Method | Parameters | Return Type | Description |
 |--------|------------|-------------|-------------|
-| `init(opts)` | `ClientOpts` | `void` | Initializes the Counterscale client with site configuration. Creates a global client instance if one doesn't exist. |
-| `isInitialized()` | None | `boolean` | Checks if the Counterscale client has been initialized. Returns true if client exists, false otherwise. |
+| `init(opts)` | `ClientOpts` | `void` | Initializes the Analite client with site configuration. Creates a global client instance if one doesn't exist. |
+| `isInitialized()` | None | `boolean` | Checks if the Analite client has been initialized. Returns true if client exists, false otherwise. |
 | `getInitializedClient()` | None | `Client \| undefined` | Returns the initialized client instance or undefined if not initialized. |
 | `trackPageview(opts?)` | `TrackPageviewOpts?` | `void` | Tracks a pageview event. Requires client to be initialized first. Automatically detects URL and referrer if not provided. |
 | `cleanup()` | None | `void` | Cleans up the client instance and removes event listeners. Sets global client to undefined. |
@@ -117,14 +119,14 @@ Counterscale.init({
 If you'd prefer to track analytics on the server, instead of running the tracker in the browser, use the `/server` module:
 
 ```bash
-npm install @counterscale/tracker
+npm install @analite/tracker
 ```
 
 ```typescript
-import * as Counterscale from "@counterscale/tracker/server";
+import * as Analite from "@analite/tracker/server";
 
 // Initialize the tracker
-Counterscale.init({
+Analite.init({
     siteId: "your-unique-site-id",
     reporterUrl:
         "https://{subdomain-emitted-during-deploy}.workers.dev/collect",
@@ -133,7 +135,7 @@ Counterscale.init({
 });
 
 // Track a pageview
-await Counterscale.trackPageview({
+await Analite.trackPageview({
     url: "https://example.com/page", // or relative: '/page'
     hostname: "example.com", // required for relative URLs
     referrer: "https://google.com",
@@ -163,38 +165,38 @@ The server module is designed for backend applications and differs from the clie
 For most releases, upgrading is as simple as re-running the CLI installer:
 
 ```bash
-npx @counterscale/cli@latest install
+npx @analite/cli@latest install
 
 # OR
-# npx @counterscale/cli@VERSION install
+# npx @analite/cli@VERSION install
 ```
 
 You won't have to enter a new API key, and your data will carry forrward.
 
 
-Counterscale uses [semantic versioning](https://semver.org/). If upgrading to a major version (e.g. 2.x, 3.x, 4.x), there may be extra steps. Please consult the [release notes](https://github.com/benvinegar/counterscale/releases).
+Analite uses [semantic versioning](https://semver.org/). If upgrading to a major version (e.g. 2.x, 3.x, 4.x), there may be extra steps. Please consult the [release notes](https://github.com/benvinegar/counterscale/releases).
 
 ## Troubleshooting
 
-If the website is not immediately available (e.g. "Secure Connection Failed"), it could be because Cloudflare has not yet activated your subdomain (yoursubdomain.workers.dev). This process can take a minute; you can check in on the progress by visiting the newly created worker in your Cloudflare dashboard (Workers & Pages → counterscale).
+If the website is not immediately available (e.g. "Secure Connection Failed"), it could be because Cloudflare has not yet activated your subdomain (yoursubdomain.workers.dev). This process can take a minute; you can check in on the progress by visiting the newly created worker in your Cloudflare dashboard (Workers & Pages → analite).
 
 ## Advanced
 
 ### Manually Track Pageviews
 
-When you initialize the Counterscale tracker, set `autoTrackPageviews` to `false`. Then, you can manually call `Counterscale.trackPageview()` when you want to record a pageview.
+When you initialize the Analite tracker, set `autoTrackPageviews` to `false`. Then, you can manually call `Analite.trackPageview()` when you want to record a pageview.
 
 ```typescript
-import * as Counterscale from "@counterscale/tracker";
+import * as Analite from "@analite/tracker";
 
-Counterscale.init({
+Analite.init({
     siteId: "your-unique-site-id",
     reporterUrl: "https://{subdomain-emitted-during-deploy}.workers.dev/collect",
     autoTrackPageviews: false, // <- don't forget this
 });
 
 // ... when a pageview happens
-Counterscale.trackPageview();
+Analite.trackPageview();
 ```
 
 ### Custom Domains
@@ -203,16 +205,16 @@ The deployment URL can always be changed to go behind a custom domain you own. [
 
 ## CLI Commands
 
-Counterscale provides a command-line interface (CLI) to help you install, configure, and manage your deployment.
+Analite provides a command-line interface (CLI) to help you install, configure, and manage your deployment.
 
 ### Available Commands
 
 #### `install`
 
-The main command for installing and deploying Counterscale to Cloudflare.
+The main command for installing and deploying Analite to Cloudflare.
 
 ```bash
-npx @counterscale/cli@latest install
+npx @analite/cli@latest install
 ```
 
 Options:
@@ -222,16 +224,16 @@ Options:
 
 #### `auth`
 
-Manage authentication settings for your Counterscale deployment.
+Manage authentication settings for your Analite deployment.
 
 ```bash
-npx @counterscale/cli@latest auth [subcommand]
+npx @analite/cli@latest auth [subcommand]
 ```
 
 Available subcommands:
 
-- `enable` - Enable authentication for your Counterscale deployment
-- `disable` - Disable authentication for your Counterscale deployment
+- `enable` - Enable authentication for your Analite deployment
+- `disable` - Disable authentication for your Analite deployment
 - `roll` - Update/roll the authentication password
 
 ##### Examples:
@@ -239,46 +241,46 @@ Available subcommands:
 Enable authentication:
 
 ```bash
-npx @counterscale/cli@latest auth enable
+npx @analite/cli@latest auth enable
 ```
 
 Disable authentication:
 
 ```bash
-npx @counterscale/cli@latest auth disable
+npx @analite/cli@latest auth disable
 ```
 
 Update/roll the password:
 
 ```bash
-npx @counterscale/cli@latest auth roll
+npx @analite/cli@latest auth roll
 ```
 
 #### `storage`
 
-Manage long term storage settings for your Counterscale deployment.
+Manage long term storage settings for your Analite deployment.
 
 ```bash
-npx @counterscale/cli@latest storage [subcommand]
+npx @analite/cli@latest storage [subcommand]
 ```
 
 Available subcommands:
 
-- `enable` - Enable storage for your Counterscale deployment
-- `disable` - Disable storage for your Counterscale deployment
+- `enable` - Enable storage for your Analite deployment
+- `disable` - Disable storage for your Analite deployment
 
 ##### Examples:
 
 Enable storage:
 
 ```bash
-npx @counterscale/cli@latest storage enable
+npx @analite/cli@latest storage enable
 ```
 
 Disable storage:
 
 ```bash
-npx @counterscale/cli@latest storage disable
+npx @analite/cli@latest storage disable
 ```
 
 ## Development

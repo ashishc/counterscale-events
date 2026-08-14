@@ -58,7 +58,7 @@ describe("makeRequest", () => {
             method: "GET",
             headers: {
                 "Content-Type": "text/plain",
-                "User-Agent": "Counterscale-Tracker-Server/3.2.0",
+                "User-Agent": "Analite-Tracker-Server/3.2.0",
             },
             signal: mockAbortController.signal,
         });
