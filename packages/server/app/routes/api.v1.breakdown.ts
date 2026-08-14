@@ -44,7 +44,7 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
     }
     const dimension = rawDimension as Dimension;
 
-    const { site, interval, timezone, filters, limit, page } = params;
+    const { site, interval, window, timezone, filters, limit, page } = params;
     const { analyticsEngine } = context;
 
     try {
@@ -52,7 +52,7 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
             await analyticsEngine.getAllCountsByColumn(
                 site,
                 dimension,
-                interval,
+                window,
                 timezone,
                 filters,
                 page,

@@ -350,10 +350,12 @@ describe("GET /api/v1/breakdown", () => {
         const data = await body(res);
 
         expect(data.eventName).toBe("playback_started");
+        // queries now take an absolute window, so the current partial bucket is
+        // included -- the interval string floored it away
         expect(context.analyticsEngine.getAllCountsByColumn).toHaveBeenCalledWith(
             "example.com",
             "path",
-            "7d",
+            { start: expect.any(Date), end: expect.any(Date) },
             "Etc/UTC",
             { eventName: "playback_started" },
             1,

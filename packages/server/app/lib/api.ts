@@ -3,6 +3,8 @@ import jwt from "jsonwebtoken";
 import { isAuthEnabled, getUser } from "./auth";
 import { BUCKETS, resolveBucket, type BucketSpec } from "./buckets";
 import { getFiltersFromSearchParams } from "./utils";
+import { resolveTimeframe } from "./timeframe";
+import type { TimeWindow } from "~/analytics/query";
 import { MAX_RETENTION_DAYS } from "./retention";
 import type { SearchFilters } from "./types";
 
@@ -137,6 +139,16 @@ export async function requireApiAuth(
 export interface CommonParams {
     site: string;
     interval: Interval;
+    /**
+     * Absolute window for the interval, ending at NOW.
+     *
+     * Queries take this rather than the interval string because intervalToSql
+     * floors its upper bound to a bucket boundary, which silently drops
+     * everything written in the current partial bucket -- up to 5 minutes of the
+     * most recent data. Verified against production: a just-written event was
+     * present in Analytics Engine but absent from /api/v1/events.
+     */
+    window: TimeWindow;
     timezone: string;
     bucket: BucketSpec;
     filters: SearchFilters;
@@ -205,12 +217,19 @@ export function parseCommonParams(request: Request): CommonParams {
         );
     }
 
+    const timeframe = resolveTimeframe({ interval });
+    const window: TimeWindow = {
+        start: timeframe.start,
+        end: timeframe.end,
+    };
+
     const limit = clampInt(p.get("limit"), 10, 1, 100);
     const page = clampInt(p.get("page"), 1, 1, 1000);
 
     return {
         site,
         interval,
+        window,
         timezone,
         bucket,
         filters: getFiltersFromSearchParams(p) as SearchFilters,

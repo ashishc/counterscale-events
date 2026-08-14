@@ -27,13 +27,13 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
         throw err;
     }
 
-    const { site, interval, timezone, filters } = params;
+    const { site, interval, window, timezone, filters } = params;
     const { analyticsEngine } = context;
 
     try {
         const counts = await analyticsEngine.getCounts(
             site,
-            interval,
+            window,
             timezone,
             filters,
         );

@@ -36,7 +36,7 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
         throw err;
     }
 
-    const { site, interval, timezone, filters, limit, page } = params;
+    const { site, interval, window, timezone, filters, limit, page } = params;
     const { analyticsEngine } = context;
 
     try {
@@ -46,13 +46,13 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
                     analyticsEngine,
                     site,
                     filters.eventName,
-                    interval,
+                    window,
                     timezone,
                     filters,
                     page,
                     limit,
                 ),
-                getEventTotal(analyticsEngine, site, interval, timezone, filters),
+                getEventTotal(analyticsEngine, site, window, timezone, filters),
             ]);
 
             return apiJson({
@@ -73,7 +73,7 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
         const events = await getEventCountsByName(
             analyticsEngine,
             site,
-            interval,
+            window,
             timezone,
             filters,
             page,

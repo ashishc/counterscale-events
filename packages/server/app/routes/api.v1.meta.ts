@@ -27,9 +27,15 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
 
     let sites: string[] = [];
     try {
-        const sitesByHits = await analyticsEngine.getSitesOrderedByHits(
-            `${MAX_RETENTION_DAYS}d`,
-        );
+        // absolute window ending NOW; the interval-string path floors its upper
+        // bound to a bucket boundary and hides sites that only just started
+        const now = new Date();
+        const sitesByHits = await analyticsEngine.getSitesOrderedByHits({
+            start: new Date(
+                now.getTime() - MAX_RETENTION_DAYS * 24 * 60 * 60 * 1000,
+            ),
+            end: now,
+        });
         sites = sitesByHits.map(([site]: [string, number]) => site);
     } catch (err) {
         console.error(err);
