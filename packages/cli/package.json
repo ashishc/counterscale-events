@@ -7,7 +7,7 @@
     "type": "module",
     "repository": {
         "type": "git",
-        "url": "https://github.com/benvinegar/counterscale",
+        "url": "https://github.com/ashishc/analite.dev",
         "directory": "packages/cli"
     },
     "engines": {

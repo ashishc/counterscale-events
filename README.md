@@ -59,7 +59,12 @@ Follow the prompts. You will be asked for the Cloudflare API token you created e
 - If you choose **Yes** (recommended for public deployments), you'll be prompted to create a password that will be required to access your analytics dashboard.
 - If you choose **No**, your dashboard will be publicly accessible without authentication.
 
-Once the script has finished, the server application should be deployed. Visit `https://{subdomain-emitted-during-deploy}.workers.dev` to verify.
+Once the script has finished, the server application should be deployed. Visit `https://app.analite.dev` to verify.
+
+This deployment is bound to a custom domain (`app.analite.dev`) via the `routes`
+entry in `packages/server/wrangler.json`. The domain must be a zone in the same
+Cloudflare account; the deploy provisions the hostname automatically. The
+`*.workers.dev` URL keeps working alongside it unless you disable it.
 
 NOTE: _If this is your first time deploying Analite, it may take take a few minutes before the Worker subdomain becomes live._
 
@@ -72,7 +77,7 @@ You can load the tracking code using one of the following methods:
 When Analite is deployed, it makes `tracker.js` available at the URL you deployed to:
 
 ```
-https://{subdomain-emitted-during-deploy}.workers.dev/tracker.js
+https://app.analite.dev/tracker.js
 ```
 
 To start reporting website traffic from your web property, copy/paste the following snippet into your website HTML:
@@ -81,7 +86,7 @@ To start reporting website traffic from your web property, copy/paste the follow
 <script
     id="analite-script"
     data-site-id="your-unique-site-id"
-    src="https://{subdomain-emitted-during-deploy}.workers.dev/tracker.js"
+    src="https://app.analite.dev/tracker.js"
     defer
 ></script>
 ```
@@ -101,7 +106,7 @@ import * as Analite from "@analite/tracker";
 
 Analite.init({
     siteId: "your-unique-site-id",
-    reporterUrl: "https://{subdomain-emitted-during-deploy}.workers.dev/collect",
+    reporterUrl: "https://app.analite.dev/collect",
 });
 ```
 
@@ -129,7 +134,7 @@ import * as Analite from "@analite/tracker/server";
 Analite.init({
     siteId: "your-unique-site-id",
     reporterUrl:
-        "https://{subdomain-emitted-during-deploy}.workers.dev/collect",
+        "https://app.analite.dev/collect",
     reportOnLocalhost: false, // optional, defaults to false
     timeout: 2000, // optional, defaults to 1000ms
 });
@@ -191,7 +196,7 @@ import * as Analite from "@analite/tracker";
 
 Analite.init({
     siteId: "your-unique-site-id",
-    reporterUrl: "https://{subdomain-emitted-during-deploy}.workers.dev/collect",
+    reporterUrl: "https://app.analite.dev/collect",
     autoTrackPageviews: false, // <- don't forget this
 });
 

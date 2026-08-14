@@ -3,6 +3,12 @@
     "name": "analite",
     "compatibility_flags": ["nodejs_compat_v2"],
     "compatibility_date": "2024-12-13",
+    "routes": [
+        {
+            "pattern": "app.analite.dev",
+            "custom_domain": true
+        }
+    ],
     "assets": {
         "binding": "ASSETS",
         "directory": "./build/client"

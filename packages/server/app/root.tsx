@@ -33,13 +33,13 @@ function getVersionMeta(version: string | null | undefined): {
     if (isSemver) {
         // Link to release page for semver
         return {
-            url: `https://github.com/ashishc/counterscale-events/releases/tag/v${version}`,
+            url: `https://github.com/ashishc/analite.dev/releases/tag/v${version}`,
             name: version,
         };
     } else {
         // Link to commit for git SHA - show only first 7 characters
         return {
-            url: `https://github.com/ashishc/counterscale-events/commit/${version}`,
+            url: `https://github.com/ashishc/analite.dev/commit/${version}`,
             name: version.slice(0, 7),
         };
     }
@@ -168,7 +168,7 @@ export default function App() {
                             </a>
                         )}
                         <a
-                            href="https://github.com/ashishc/counterscale-events"
+                            href="https://github.com/ashishc/analite.dev"
                             className="w-6 ml-2"
                         >
                             <img
