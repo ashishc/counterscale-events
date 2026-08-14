@@ -1,308 +1,270 @@
 # Analite
 
-![](/packages/server/public/analite-logo-300x300.webp)
+Self-hosted, cookieless web analytics with **custom event tracking** and a
+**machine-readable API for AI agents**. Runs entirely on Cloudflare Workers.
+
+Live at **[app.analite.dev](https://app.analite.dev)**.
 
 > Analite is a fork of [Counterscale](https://github.com/benvinegar/counterscale)
-> by Ben Vinegar (MIT), adding **custom event tracking**, a **machine-readable
-> JSON API** for AI agents, **light/dark theming**, and a **relative/absolute
-> timeframe picker** with selectable granularity. Upstream's copyright notice is
-> retained in [LICENSE](LICENSE).
+> by Ben Vinegar (MIT). Upstream's copyright notice is retained in
+> [LICENSE](LICENSE). What this fork adds is listed below.
 
-Analite is a simple web analytics tracker and dashboard that you self-host on Cloudflare.
+---
 
-It's designed to be easy to deploy and maintain, and should cost you near-zero to operate – even at high levels of traffic (Cloudflare's [free tier](https://developers.cloudflare.com/workers/platform/pricing/#workers) could hypothetically support up to 100k hits/day).
+## What it does
 
-_Analite is sponsored by [Modem, your dev-team's auto-triage PM](https://modem.dev)._
+- **Pageviews and visitors**, cookieless — no consent banner needed, no cross-site
+  identifiers, no per-user profiles.
+- **Custom events** with JSON properties and an optional numeric value, e.g.
+  `playback_started {voice: "ryan"} 820`.
+- **A timeline you can actually interrogate** — relative (`last N minutes/hours/days`)
+  or absolute (calendar from/to), at 1m / 5m / 30m / 1h / 1d granularity.
+- **A JSON API for agents** at `/api/v1`, documented in [AGENTS.md](AGENTS.md).
+- **Light and dark themes**, following your OS by default.
 
-## License
+### What it deliberately cannot do
 
-Analite is free, open source software made available under the MIT license. See: [LICENSE](LICENSE).
+Not limitations to work around — they are consequences of the storage model, and
+worth knowing before you pick this tool:
 
-## Limitations
+| | Why |
+|---|---|
+| Per-user journeys, funnels | No stable user identifier exists. Visitor counts come from a cookieless daily heuristic. |
+| Retention cohorts | Same reason: requires identity across days. |
+| Anything older than 90 days | Analytics Engine retention. Not extendable. |
+| Exact counts | Analytics Engine samples under load. Every number is an estimate. |
+| Joins across datasets | Analytics Engine supports neither `JOIN` nor `UNION`. |
 
-Analite is powered primarily by Cloudflare Workers and [Workers Analytics Engine](https://developers.cloudflare.com/analytics/analytics-engine/). As of February 2025, Workers Analytics Engine has _maximum 90 days retention_, which means Analite can only show the last 90 days of recorded data. We do, however, provide long term storage of your data in an R2 bucket using Apache Arrow files. This long term storage is enabled by default and can be disabled using the CLI.
+---
 
-## Installation
-
-### Requirements
-
-* macOS or Linux environment
-* Node v20 or above
-* An active [Cloudflare](https://cloudflare.com) account (either free or paid)
-
-### Cloudflare Preparation
-
-If you don't have one already, [create a Cloudflare account here](https://dash.cloudflare.com/sign-up) and verify your email address.
-
-1. Go to your Cloudflare dashboard and, if you do not already have one, set up a [Cloudflare Workers subdomain](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/)
-1. Enable [Cloudflare Analytics Engine](https://developers.cloudflare.com/analytics/analytics-engine/) beta for your account. To enable, navigate to Storage & Databases > Analytics Engine and click the "Enable" button ([screenshot](./docs/enable-analytics-engine.png)). You can ignore and exit out of the "Create Dataset" menu that will pop up next.
-    - Note: If this is your first time using Workers, you have to create a Worker before you can enable the Analytics Engine. Navigate to Workers & Pages > Overview, click the "Create Worker" button ([screenshot](./docs/create-worker.png)) to create a "Hello World" worker (it doesn't matter what you name this Worker as you can delete it later).
-1. Create a [Cloudflare API token](https://developers.cloudflare.com/fundamentals/api/get-started/create-token/). This token needs `Account.Account Analytics` permissions at a minimum ([screenshot](./docs/api-token.png)).
-    - _WARNING: Keep this window open or copy your API token somewhere safe (e.g. a password manager), because if you close this window you will not be able to access this API token again and have to start over._
-
-### Deploy Analite
-
-First, sign into Cloudflare and authorize the Cloudflare CLI (Wrangler) using:
-
-```bash
-npx wrangler login
-```
-
-Afterwards, run the Analite installer:
-
-```bash
-npx @analite/cli@latest install
-```
-
-Follow the prompts. You will be asked for the Cloudflare API token you created earlier. You'll also be asked if you want to protect your dashboard with a password:
-
-- If you choose **Yes** (recommended for public deployments), you'll be prompted to create a password that will be required to access your analytics dashboard.
-- If you choose **No**, your dashboard will be publicly accessible without authentication.
-
-Once the script has finished, the server application should be deployed. Visit `https://app.analite.dev` to verify.
-
-This deployment is bound to a custom domain (`app.analite.dev`) via the `routes`
-entry in `packages/server/wrangler.json`. The domain must be a zone in the same
-Cloudflare account; the deploy provisions the hostname automatically. The
-`*.workers.dev` URL keeps working alongside it unless you disable it.
-
-NOTE: _If this is your first time deploying Analite, it may take take a few minutes before the Worker subdomain becomes live._
-
-### Start Recording Web Traffic from Your Website(s)
-
-You can load the tracking code using one of the following methods:
-
-#### 1. Script Loader (CDN)
-
-When Analite is deployed, it makes `tracker.js` available at the URL you deployed to:
-
-```
-https://app.analite.dev/tracker.js
-```
-
-To start reporting website traffic from your web property, copy/paste the following snippet into your website HTML:
+## Adding it to a site
 
 ```html
 <script
     id="analite-script"
-    data-site-id="your-unique-site-id"
+    data-site-id="your-site-id"
     src="https://app.analite.dev/tracker.js"
-    defer
 ></script>
 ```
 
-#### 2. Package/Module
+Pageviews are then tracked automatically, including client-side route changes.
 
-The Analite tracker is published as an npm module:
+### Custom events
 
-```bash
-npm install @analite/tracker
-```
-
-Initialize Analite with your site ID and the URL of your deployed reporting endpoint:
-
-```typescript
-import * as Analite from "@analite/tracker";
-
-Analite.init({
-    siteId: "your-unique-site-id",
-    reporterUrl: "https://app.analite.dev/collect",
+```js
+window.analite.trackEvent("playback_started", {
+    props: { voice: "ryan", fmt: "epub" },
+    value: 820, // optional number, e.g. time-to-first-audio in ms
 });
 ```
 
-**Available Methods**
-| Method | Parameters | Return Type | Description |
-|--------|------------|-------------|-------------|
-| `init(opts)` | `ClientOpts` | `void` | Initializes the Analite client with site configuration. Creates a global client instance if one doesn't exist. |
-| `isInitialized()` | None | `boolean` | Checks if the Analite client has been initialized. Returns true if client exists, false otherwise. |
-| `getInitializedClient()` | None | `Client \| undefined` | Returns the initialized client instance or undefined if not initialized. |
-| `trackPageview(opts?)` | `TrackPageviewOpts?` | `void` | Tracks a pageview event. Requires client to be initialized first. Automatically detects URL and referrer if not provided. |
-| `cleanup()` | None | `void` | Cleans up the client instance and removes event listeners. Sets global client to undefined. |
+Or via the npm package:
 
-#### 3. Server-Side Module
+```js
+import * as Analite from "@analite/tracker";
 
-If you'd prefer to track analytics on the server, instead of running the tracker in the browser, use the `/server` module:
+Analite.init({
+    siteId: "your-site-id",
+    reporterUrl: "https://app.analite.dev/collect",
+});
 
-```bash
-npm install @analite/tracker
+Analite.trackEvent("book_opened", { props: { fmt: "pdf" } });
 ```
 
-```typescript
+Server-side, where there is often no page to attribute to:
+
+```js
 import * as Analite from "@analite/tracker/server";
 
-// Initialize the tracker
-Analite.init({
-    siteId: "your-unique-site-id",
-    reporterUrl:
-        "https://app.analite.dev/collect",
-    reportOnLocalhost: false, // optional, defaults to false
-    timeout: 2000, // optional, defaults to 1000ms
-});
-
-// Track a pageview
-await Analite.trackPageview({
-    url: "https://example.com/page", // or relative: '/page'
-    hostname: "example.com", // required for relative URLs
-    referrer: "https://google.com",
-    utmSource: "social",
-    utmMedium: "twitter",
-});
+await Analite.trackEvent("subscription_created", { value: 4900 });
 ```
 
-**Server Module Methods**
-| Method | Parameters | Return Type | Description |
-|--------|------------|-------------|-------------|
-| `init(opts)` | `ServerClientOpts` | `void` | Initializes the server-side tracker. |
-| `isInitialized()` | None | `boolean` | Checks if the tracker has been initialized. |
-| `getInitializedClient()` | None | `ServerClient \| undefined` | Returns the initialized server client instance. |
-| `trackPageview(opts)` | `TrackPageviewOpts` | `Promise<void>` | Tracks a pageview event. Requires explicit URL and hostname parameters. |
-| `cleanup()` | None | `void` | Cleans up the server client instance. |
+### Rules that matter
 
-The server module is designed for backend applications and differs from the client-side version:
+- **Name events `snake_case`, past tense, and keep them stable.** Names are a
+  grouping key; renaming splits your history in two.
+- **Keep names low-cardinality.** Never put an id, URL, or user input in the
+  event *name* — put it in `props`.
+- **Props are grouped as opaque strings.** `{"a":1,"b":2}` and `{"b":2,"a":1}`
+  count as different payloads, so emit keys in a stable order.
+- **Budget your writes.** The Workers free tier allows 100k data points/day
+  **account-wide**. One event per user action is fine; a progress ping every few
+  seconds will exhaust it.
+- **Never send PII.** Props are stored verbatim and readable by anyone with
+  dashboard access.
 
-- No DOM-dependent features (auto-tracking, browser instrumentation)
-- Uses fetch API instead of XMLHttpRequest
-- Requires explicit URL and hostname parameters
-- Fire-and-forget - tracking errors won't throw exceptions
+---
 
-## Upgrading
+## The API
 
-For most releases, upgrading is as simple as re-running the CLI installer:
+Five endpoints under `/api/v1`, JSON-only including errors. Authenticate with
+`Authorization: Bearer <CF_API_TOKEN>`.
+
+| Endpoint | Returns |
+|---|---|
+| `/api/v1/meta` | capabilities: sites, intervals, legal buckets per range, caveats |
+| `/api/v1/stats` | totals over a window |
+| `/api/v1/timeseries` | a dense bucketed series |
+| `/api/v1/events` | top events, or one event's property payloads |
+| `/api/v1/breakdown` | top values for a dimension |
 
 ```bash
-npx @analite/cli@latest install
-
-# OR
-# npx @analite/cli@VERSION install
+curl -H "Authorization: Bearer $CF_API_TOKEN" \
+  "https://app.analite.dev/api/v1/events?site=your-site-id&interval=7d"
 ```
 
-You won't have to enter a new API key, and your data will carry forrward.
+Call `/api/v1/meta` first — it is self-describing and tells you which bucket
+sizes are legal for each range. Full reference, including the data model and the
+traps, is in **[AGENTS.md](AGENTS.md)**.
 
+**One trap worth repeating here:** pageviews and custom events share one dataset.
+Event rows are written with `newVisitor = 0` and `bounce = 0`, so `visitors` and
+`bounceRate` are *always* zero under an event scope. The API omits those fields
+rather than return misleading zeros.
 
-Analite uses [semantic versioning](https://semver.org/). If upgrading to a major version (e.g. 2.x, 3.x, 4.x), there may be extra steps. Please consult the [release notes](https://github.com/benvinegar/counterscale/releases).
+---
 
-## Troubleshooting
+## Deploying your own
 
-If the website is not immediately available (e.g. "Secure Connection Failed"), it could be because Cloudflare has not yet activated your subdomain (yoursubdomain.workers.dev). This process can take a minute; you can check in on the progress by visiting the newly created worker in your Cloudflare dashboard (Workers & Pages → analite).
+Prerequisites: a Cloudflare account, Node 20+, and pnpm 9+.
 
-## Advanced
-
-### Manually Track Pageviews
-
-When you initialize the Analite tracker, set `autoTrackPageviews` to `false`. Then, you can manually call `Analite.trackPageview()` when you want to record a pageview.
-
-```typescript
-import * as Analite from "@analite/tracker";
-
-Analite.init({
-    siteId: "your-unique-site-id",
-    reporterUrl: "https://app.analite.dev/collect",
-    autoTrackPageviews: false, // <- don't forget this
-});
-
-// ... when a pageview happens
-Analite.trackPageview();
-```
-
-### Custom Domains
-
-The deployment URL can always be changed to go behind a custom domain you own. [More here](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/).
-
-## CLI Commands
-
-Analite provides a command-line interface (CLI) to help you install, configure, and manage your deployment.
-
-### Available Commands
-
-#### `install`
-
-The main command for installing and deploying Analite to Cloudflare.
+**1. Install and log in**
 
 ```bash
-npx @analite/cli@latest install
+pnpm install
+cd packages/server
+./node_modules/.bin/wrangler login
 ```
 
-Options:
+**2. Enable Analytics Engine** — dashboard → Workers & Pages → Storage &
+Databases → Analytics Engine. Create a dataset named exactly **`metricsDataset`**
+(matching `analytics_engine_datasets` in `wrangler.json`). There is no CLI for
+this, and nothing works without it: it is the datastore.
 
-- `--advanced` - Enable advanced mode to customize worker name and analytics dataset
-- `--verbose` - Show additional logging information
+**3. Create a read token** at
+[dash.cloudflare.com/profile/api-tokens](https://dash.cloudflare.com/profile/api-tokens)
+with permission **Account → Account Analytics → Read**. The Worker uses it to
+read data back via the SQL API. The OAuth login from step 1 only covers
+deploying; these are separate jobs.
 
-#### `auth`
-
-Manage authentication settings for your Analite deployment.
+**4. Set the secrets**
 
 ```bash
-npx @analite/cli@latest auth [subcommand]
+wrangler secret put CF_ACCOUNT_ID     # from `wrangler whoami`
+wrangler secret put CF_BEARER_TOKEN   # the token from step 3
+wrangler secret put CF_API_TOKEN      # any long random string; bearer for /api/v1
+wrangler secret put CF_PASSWORD_HASH  # bcrypt hash, NOT the plaintext password
+wrangler secret put CF_JWT_SECRET     # signs the session cookie
 ```
 
-Available subcommands:
-
-- `enable` - Enable authentication for your Analite deployment
-- `disable` - Disable authentication for your Analite deployment
-- `roll` - Update/roll the authentication password
-
-##### Examples:
-
-Enable authentication:
+Generate the password hash with:
 
 ```bash
-npx @analite/cli@latest auth enable
+node -e 'console.log(require("bcryptjs").hashSync(process.argv[1],12))' 'your-password'
 ```
 
-Disable authentication:
+**The dashboard is unauthenticated unless both `CF_PASSWORD_HASH` and
+`CF_JWT_SECRET` are set.** Skip them and anyone with the URL can read your
+analytics.
+
+**5. Build and deploy**
 
 ```bash
-npx @analite/cli@latest auth disable
+pnpm run copytracker && pnpm run build && pnpm run deploy
 ```
 
-Update/roll the password:
+`copytracker` is not optional. `deploy` does not run it, and without it
+`/tracker.js` ships empty — so no tracking at all.
 
-```bash
-npx @analite/cli@latest auth roll
+**6. Custom domain (optional)**
+
+`wrangler.json` binds this deployment to `app.analite.dev` via `routes`. Change
+the pattern to your own hostname, or delete the block to serve only on
+`*.workers.dev`. A custom domain must be a zone in the same Cloudflare account;
+the deploy provisions the hostname itself. Expect up to a minute of TLS
+provisioning before a new hostname responds.
+
+### Long-term archiving (off by default)
+
+Analytics Engine keeps 90 days. A daily cron can export each previous day as
+Apache Arrow files to R2 so older history survives. It is disabled here because
+R2 requires separate activation. To enable: turn on R2, create the buckets, and
+restore this to `wrangler.json`:
+
+```json
+"r2_buckets": [
+    {
+        "bucket_name": "analite-daily-rollups",
+        "preview_bucket_name": "analite-daily-rollups-dev",
+        "binding": "DAILY_ROLLUPS"
+    }
+],
+"triggers": { "crons": ["0 2 * * *"] }
 ```
 
-#### `storage`
-
-Manage long term storage settings for your Analite deployment.
-
-```bash
-npx @analite/cli@latest storage [subcommand]
-```
-
-Available subcommands:
-
-- `enable` - Enable storage for your Analite deployment
-- `disable` - Disable storage for your Analite deployment
-
-##### Examples:
-
-Enable storage:
-
-```bash
-npx @analite/cli@latest storage enable
-```
-
-Disable storage:
-
-```bash
-npx @analite/cli@latest storage disable
-```
+---
 
 ## Development
 
-See [Contributing](CONTRIBUTING.md) for information on how to get started.
+```bash
+pnpm install
 
-## Notes
+cd packages/server
+pnpm run dev          # local dev server
+pnpm run test         # vitest
+pnpm run typecheck
+pnpm run lint
+```
 
-### Database
+Local development needs a `.dev.vars` file with the same variables as the
+secrets above.
 
-There is only one "database": the Cloudflare Analytics Engine dataset, which is communicated entirely over HTTP using Cloudflare's API.
+### Layout
 
-Right now there is no local "test" database. This means in local development:
+| Path | Role |
+|---|---|
+| `packages/server/app/analytics/` | ingest (`collect.ts`), queries, schema |
+| `packages/server/app/lib/` | timeframe, buckets, theme, API auth |
+| `packages/server/app/routes/api.v1.*` | the JSON API |
+| `packages/tracker/` | client and server tracking libraries |
+| `packages/cli/` | interactive installer |
 
-- Writes will no-op (no hits will be recorded)
-- Reads will be read from the production Analaytics Engine dataset (local development shows production data)
+### Invariants
 
-### Sampling
+Break these and reported numbers go quietly wrong:
 
-Cloudflare Analytics Engine uses sampling to make high volume data ingestion/querying affordable at scale (this is similar to most other analytics tools, see [Google Analytics on Sampling](https://support.google.com/analytics/answer/2637192?hl=en#zippy=%2Cin-this-article)). You can find out more how [sampling works with CF AE here](https://developers.cloudflare.com/analytics/analytics-engine/sampling/).
+1. **Every counting query must call `eventScopeSql()`.** Forget it and custom
+   events inflate pageview counts.
+2. **Count with `SUM(_sample_interval)`, never `COUNT()`** — the latter
+   under-reports as soon as sampling engages.
+3. **Never interpolate an unsanitised string into SQL.** Analytics Engine has no
+   parameterised queries. Event names are stripped of quotes; props are stored
+   verbatim and must never be interpolated.
+4. **`trackEvent` must not call `/cache`** — that endpoint advances the
+   `Last-Modified` counter driving bounce attribution.
+5. **Sub-hour buckets must be aligned** to a bucket boundary, or generated empty
+   buckets will not match what `toStartOfInterval` returns and every bucket
+   duplicates.
+6. **Query an absolute window, not an interval string.** `intervalToSql` floors
+   its upper bound to a bucket boundary, silently dropping up to five minutes of
+   the most recent data.
+
+Chart colours in `app/lib/theme.ts` are validated per theme for contrast and
+colour-blind separation. Do not hand-edit a hex without re-running the validator
+documented in that file.
+
+---
+
+## Branding
+
+This repository ships **no logo or icon**. The artwork inherited from
+Counterscale was removed rather than rebranded, since it is not ours to reuse
+under a different name. If you add your own, drop the files in
+`packages/server/public/` and reference them from `app/root.tsx`
+(favicon, `og:image`, `twitter:image`) — and switch `twitter:card` back to
+`summary_large_image` once a real image exists.
+
+## License
+
+MIT. See [LICENSE](LICENSE), which retains Ben Vinegar's original copyright
+alongside this fork's.

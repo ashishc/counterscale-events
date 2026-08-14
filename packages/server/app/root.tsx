@@ -79,7 +79,6 @@ export const Layout = ({ children = [] }: { children: React.ReactNode }) => {
                     name="viewport"
                     content="width=device-width, initial-scale=1"
                 />
-                <link rel="icon" type="image/x-icon" href="/favicon.png" />
                 <meta name="robots" content="noindex" />
 
                 {/* Sets the theme class before first paint, so there is no flash
@@ -95,22 +94,15 @@ export const Layout = ({ children = [] }: { children: React.ReactNode }) => {
                     property="og:description"
                     content="Scalable web analytics you run yourself on Cloudflare"
                 />
-                <meta
-                    property="og:image"
-                    content={data.origin + "/analite-og-large.webp"}
-                />
 
-                <meta name="twitter:card" content="summary_large_image" />
+                {/* no branded image yet, so the plain card rather than a broken large one */}
+                <meta name="twitter:card" content="summary" />
                 <meta property="twitter:domain" content="analite.dev" />
                 <meta property="twitter:url" content={data.url} />
                 <meta name="twitter:title" content="Analite" />
                 <meta
                     name="twitter:description"
                     content="Scalable web analytics you run yourself on Cloudflare"
-                />
-                <meta
-                    name="twitter:image"
-                    content={data.origin + "/analite-og-large.webp"}
                 />
                 <Meta />
                 <Links />
@@ -147,11 +139,6 @@ export default function App() {
                         <a href={homeUrl} className="text-lg font-bold">
                             Analite
                         </a>
-                        <img
-                            className="w-6 ml-1"
-                            src="/img/arrow.svg"
-                            alt="Analite Icon"
-                        />
                     </div>
                     <div className="flex items-center font-small font-medium text-md">
                         <a href="/dashboard">Dashboard</a>
