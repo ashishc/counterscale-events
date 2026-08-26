@@ -19,6 +19,12 @@ interface PaginatedTableCardProps {
     valueFormatter?: (raw: string) => string;
     /** Title shown above the table. */
     title?: string;
+    /**
+     * Rendered immediately after the title, e.g. an info button. Kept separate from
+     * `title` so the title stays a plain string inside <Text> -- a <Group> nested in
+     * Mantine's <p> would be invalid HTML.
+     */
+    titleAction?: React.ReactNode;
     /** Controls rendered in the card header, e.g. the Events aggregation switcher. */
     headerAction?: React.ReactNode;
     /**
@@ -47,6 +53,7 @@ const PaginatedTableCard = ({
     labelFormatter,
     valueFormatter,
     title,
+    titleAction,
     headerAction,
     extraParams,
     emptyMessage,
@@ -113,10 +120,11 @@ const PaginatedTableCard = ({
             {(title || headerAction) && (
                 <Stack gap={6} px="sm" pt="sm" pb={4}>
                     {title && (
-                        <Group justify="space-between" wrap="nowrap">
+                        <Group gap={6} wrap="nowrap">
                             <Text fw={600} size="sm">
                                 {title}
                             </Text>
+                            {titleAction}
                         </Group>
                     )}
                     {headerAction}

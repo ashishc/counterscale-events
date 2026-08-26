@@ -1,5 +1,14 @@
 import { useState } from "react";
-import { SegmentedControl, Stack, Text } from "@mantine/core";
+import {
+    ActionIcon,
+    Divider,
+    Group,
+    Popover,
+    SegmentedControl,
+    Stack,
+    Text,
+} from "@mantine/core";
+import { Info } from "lucide-react";
 import { useFetcher } from "react-router";
 
 import type { LoaderFunctionArgs } from "react-router";
@@ -76,14 +85,30 @@ const AGG_LABELS: Record<EventAggregate, string> = {
  * option only — a permanent legend for all six would be clutter.
  */
 const AGG_HELP: Record<EventAggregate, string> = {
-    count: "How many times each event happened.",
-    sum: "The event values added together.",
-    avg: "The average event value.",
-    p50: "Half of events were at or below this value.",
-    p90: "90% of events were at or below this value. The slow tail starts here.",
-    p99: "99% of events were at or below this value — the worst 1% are above it.",
+    count: "How many times each event happened. The only option that ignores the event's value, so it works even when no value was sent.",
+    sum: "Every event value added together — e.g. total seconds listened.",
+    avg: "The mean event value. One extreme value drags it, so compare it against p50 before trusting it.",
+    p50: "The median: half of events were at or below this value. The typical case.",
+    p90: "90% of events were at or below this value. This is where the slow tail begins.",
+    p99: "99% of events were at or below this value — the worst 1% are above it. What your unhappiest users experience.",
 };
 
+/**
+ * Appended to every value statistic's help, not repeated inside each string.
+ *
+ * It is the same caveat for all five, and it is not a footnote: events sent
+ * without a value are stored as 0 and excluded, so these five are computed over a
+ * different set of rows than Count is. Someone comparing "Count 10,000" against
+ * "p90 over 12 events" needs to know why the sample sizes disagree.
+ */
+const VALUE_STAT_CAVEAT =
+    " Only counts events that carried a numeric value.";
+
+function helpFor(agg: EventAggregate): string {
+    return agg === "count"
+        ? AGG_HELP[agg]
+        : AGG_HELP[agg] + VALUE_STAT_CAVEAT;
+}
 /**
  * Formats a statistic for the table.
  *
@@ -100,6 +125,87 @@ function formatStat(raw: string): string {
         minimumFractionDigits: 0,
         maximumFractionDigits: decimals,
     });
+}
+
+
+/**
+ * Tap-or-click explainer for all six statistics.
+ *
+ * A POPOVER, NOT A TOOLTIP. Tooltips only appear on hover, so on a phone or tablet
+ * the explanation simply does not exist -- and "what does p90 mean" is exactly the
+ * question a touch user has. A button with a popover works for pointer, keyboard
+ * and touch alike.
+ *
+ * It explains all six together rather than only the selected one, because the
+ * useful act is comparing them: the reason to look at p90 is that it differs from
+ * p50, and you cannot learn that one definition at a time.
+ */
+function MeasurementGuide() {
+    const rows: Array<[string, string]> = [
+        ["Count", "How many times the event happened."],
+        ["Sum", "All the event's values added together, e.g. total seconds listened."],
+        ["Avg", "The mean value. A single extreme value drags it, so compare it with p50."],
+        ["p50", "The median. Half of events were at or below this — the typical case."],
+        ["p90", "90% were at or below this. Where the slow tail begins."],
+        ["p99", "99% were at or below this. What your unhappiest 1% experience."],
+    ];
+
+    return (
+        <Popover width={330} position="bottom-start" withArrow shadow="md" trapFocus>
+            <Popover.Target>
+                <ActionIcon
+                    variant="subtle"
+                    color="gray"
+                    size="sm"
+                    radius="xl"
+                    aria-label="What these measurements mean"
+                >
+                    <Info size={15} aria-hidden="true" />
+                </ActionIcon>
+            </Popover.Target>
+
+            <Popover.Dropdown>
+                <Stack gap="xs">
+                    <Text size="xs" fw={600} tt="uppercase" c="dimmed">
+                        What these mean
+                    </Text>
+
+                    {rows.map(([label, meaning]) => (
+                        <Group
+                            key={label}
+                            gap="xs"
+                            align="flex-start"
+                            wrap="nowrap"
+                        >
+                            <Text
+                                size="sm"
+                                fw={600}
+                                ff="monospace"
+                                w={38}
+                                style={{ flexShrink: 0 }}
+                            >
+                                {label}
+                            </Text>
+                            <Text size="xs" c="dimmed">
+                                {meaning}
+                            </Text>
+                        </Group>
+                    ))}
+
+                    <Divider my={2} />
+
+                    {/* The one caveat that applies to five of the six, stated once.
+                        Without it, a reader cannot explain why an event showing
+                        10,000 occurrences has a p90 drawn from twelve samples. */}
+                    <Text size="xs" c="dimmed">
+                        Count includes every occurrence. The other five read the
+                        numeric value sent with the event, and ignore events sent
+                        without one — so their sample size can be much smaller.
+                    </Text>
+                </Stack>
+            </Popover.Dropdown>
+        </Popover>
+    );
 }
 
 export const EventsCard = ({
@@ -137,13 +243,17 @@ export const EventsCard = ({
                 }))}
                 aria-label="Event statistic"
                 size="xs"
-                fullWidth={false}
+                // Hugs its options instead of spanning the card. The parent is a
+                // flex column, whose default `align: stretch` made the control span
+                // the full width -- so six short labels were spread across ~900px
+                // and stopped reading as one compact group of choices.
+                style={{ alignSelf: "flex-start" }}
             />
             {/* The help line is sized and coloured to sit under the control without
                 competing with it, but it is not optional: "p90" is jargon, and a
                 dashboard is read by people who did not build it. */}
             <Text size="xs" c="dimmed">
-                {AGG_HELP[agg]}
+                {helpFor(agg)}
             </Text>
         </Stack>
     );
@@ -156,6 +266,7 @@ export const EventsCard = ({
             // noise wearing the costume of precision, and the number alone cannot tell
             // you which it is — so Count is always the third column here.
             title="Custom events"
+            titleAction={<MeasurementGuide />}
             columnHeaders={
                 isValueStat
                     ? ["Event", AGG_LABELS[agg], "Count"]
