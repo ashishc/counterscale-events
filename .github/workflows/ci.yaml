@@ -15,7 +15,7 @@ jobs:
             - run: corepack enable
             - uses: actions/setup-node@v4
               with:
-                  node-version-file: "package.json"
+                  node-version-file: ".nvmrc"
                   cache: "yarn"
             # --immutable fails the build if yarn.lock would need to change, which is
             # what you want in CI: a lockfile drifting silently is how a green PR turns
