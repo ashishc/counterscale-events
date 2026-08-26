@@ -6,16 +6,33 @@ Analite development is 100% volunteer-driven. If you use and like this software 
 
 ### Dependencies
 
+This repo uses **Yarn 4**, pinned via the `packageManager` field in
+`package.json`. Enable Corepack once and the right Yarn version is used
+automatically — you do not install Yarn yourself:
+
+```bash
+corepack enable
+```
+
 Install dependencies:
 
 ```bash
-pnpm install
+yarn install
 ```
+
+Two things to know about the Yarn setup:
+
+- Binaries are hoisted to the **root** `node_modules/.bin`. There is no
+  `packages/server/node_modules/.bin`, so run tools as `yarn vitest`,
+  `yarn wrangler`, `yarn eslint` rather than by path.
+- `nodeLinker: node-modules` in `.yarnrc.yml` is deliberate. Do not switch to
+  Plug'n'Play; wrangler and react-router's typegen both need a real
+  `node_modules` on disk.
 
 Install Playwright browsers:
 
 ```bash
-cd packages/tracker && pnpm playwright install
+cd packages/tracker && yarn playwright install
 ```
 
 ### Config
@@ -30,9 +47,9 @@ Analite is built on Vite/React Router (v7+) and Cloudflare Workers.
 
 In development, you have two options:
 
-1. `pnpm turbo dev` → This runs the Vite development server in Node.js. This server will automatically rebuild files when you change them, but it does not best reflect Cloudflare's serverless platform.
+1. `yarn turbo dev` → This runs the Vite development server in Node.js. This server will automatically rebuild files when you change them, but it does not best reflect Cloudflare's serverless platform.
 
-2. `pnpm turbo preview` → This runs Cloudflare's Miniflare server with a build of the Remix files. This closer matches the deployment environment, but does not (yet) automatically rebuild your app.
+2. `yarn turbo preview` → This runs Cloudflare's Miniflare server with a build of the Remix files. This closer matches the deployment environment, but does not (yet) automatically rebuild your app.
 
 ## Publishing
 

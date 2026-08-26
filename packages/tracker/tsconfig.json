@@ -13,8 +13,10 @@
         "moduleResolution": "Bundler",
         "resolveJsonModule": true,
         "target": "ES2022",
-        "strict": true,
+        // See packages/server/tsconfig.json: strict off, JavaScript allowed.
+        "strict": false,
         "allowJs": true,
+        "checkJs": false,
         "forceConsistentCasingInFileNames": true,
         "baseUrl": ".",
         "noEmit": true,

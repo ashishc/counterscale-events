@@ -14,3 +14,14 @@ dist
 coverage
 playwright-report
 __screenshots__
+
+# Yarn 4: commit the pinned release and our patches, ignore the rest (cache,
+# install state, generated SDKs). Without the negations a fresh clone has no
+# Yarn to run and `yarn install` fails before it starts.
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/sdks
+!.yarn/versions
+.pnp.*

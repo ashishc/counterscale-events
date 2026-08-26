@@ -10,6 +10,6 @@ export default defineConfig({
         testTimeout: 10000,
         setupFiles: [],
     },
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+     
     plugins: [tsconfigPaths() as any],
 });

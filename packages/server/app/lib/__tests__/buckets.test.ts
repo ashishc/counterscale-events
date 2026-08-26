@@ -57,7 +57,8 @@ describe("intervalLengthMinutes", () => {
     test("degrades instead of throwing on bad input", () => {
         // this feeds the picker rendered inside the dashboard; a throw here
         // would take the whole dashboard down
-        // @ts-expect-error deliberately wrong
+        // @ts-ignore deliberately wrong (see auth.test.ts: not @ts-expect-error,
+        // because with `strict` off there is no error here to expect)
         expect(intervalLengthMinutes(undefined)).toBe(1440);
         expect(intervalLengthMinutes("")).toBe(1440);
         expect(intervalLengthMinutes("banana")).toBe(1440);

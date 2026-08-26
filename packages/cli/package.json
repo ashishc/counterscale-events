@@ -18,7 +18,7 @@
     },
     "scripts": {
         "build": "tsc --build",
-        "dev": "pnpm run build && node ./dist/index.js",
+        "dev": "yarn run build && node ./dist/index.js",
         "lint": "eslint .",
         "test": "vitest run",
         "test-ci": "vitest run --coverage",
@@ -27,8 +27,8 @@
         "generate-secrets": "node scripts/generate-secrets.mjs"
     },
     "dependencies": {
-        "@clack/prompts": "^0.10.0",
         "@analite/server": "workspace:*",
+        "@clack/prompts": "^0.10.0",
         "@types/node": "^22.10.2",
         "bcryptjs": "^3.0.2",
         "chalk": "^5.3.0",
@@ -47,6 +47,7 @@
         "@types/shelljs": "^0.8.15",
         "@types/yargs": "^17.0.33",
         "@vitest/coverage-v8": "^4.0.8",
+        "eslint": "^9.16.0",
         "globals": "^16.0.0",
         "rollup-plugin-node-externals": "^8.0.0",
         "typescript": "^5.3.3",

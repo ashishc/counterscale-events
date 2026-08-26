@@ -126,14 +126,14 @@ rather than return misleading zeros.
 
 ## Deploying your own
 
-Prerequisites: a Cloudflare account, Node 20+, and pnpm 9+.
+Prerequisites: a Cloudflare account, Node 20+, and Yarn 4 (via Corepack: `corepack enable`).
 
 **1. Install and log in**
 
 ```bash
-pnpm install
+yarn install
 cd packages/server
-./node_modules/.bin/wrangler login
+yarn wrangler login
 ```
 
 **2. Enable Analytics Engine** — dashboard → Workers & Pages → Storage &
@@ -170,7 +170,7 @@ analytics.
 **5. Build and deploy**
 
 ```bash
-pnpm run copytracker && pnpm run build && pnpm run deploy
+yarn run copytracker && yarn run build && yarn run deploy
 ```
 
 `copytracker` is not optional. `deploy` does not run it, and without it
@@ -207,13 +207,13 @@ restore this to `wrangler.json`:
 ## Development
 
 ```bash
-pnpm install
+yarn install
 
 cd packages/server
-pnpm run dev          # local dev server
-pnpm run test         # vitest
-pnpm run typecheck
-pnpm run lint
+yarn run dev          # local dev server
+yarn run test         # vitest
+yarn run typecheck
+yarn run lint
 ```
 
 Local development needs a `.dev.vars` file with the same variables as the

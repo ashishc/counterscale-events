@@ -21,7 +21,7 @@ export function getDefaultContext() {
                     CF_PASSWORD_HASH: "$2b$12$test.hash.value",
                     CF_JWT_SECRET: "test-secret",
                 },
-                // eslint-disable-next-line
+                 
                 cf: {} as any,
             },
         },

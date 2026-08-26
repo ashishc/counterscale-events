@@ -2,11 +2,11 @@
 declare global {
     interface Window {
         analite: {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+             
             q?: any[]; // Command queue for legacy API
             init: (opts: any) => void;
             trackPageview: (opts?: any) => Promise<void> | void;
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+             
             trackEvent: (eventName: string, opts?: any) => void;
             cleanup: () => void;
         };

@@ -58,7 +58,9 @@ describe("auth", () => {
         });
         
         test("should return true when CF_AUTH_ENABLED is not set but password secrets exist", () => {
-            //@ts-expect-error emulate missing var
+            // @ts-ignore emulate missing var
+            // (@ts-ignore, not @ts-expect-error: with `strict` off there is no
+            // error here to expect, and @ts-expect-error would itself fail)
             const env = {
                 ...mockEnv,
                 CF_AUTH_ENABLED: undefined,

@@ -9,13 +9,20 @@ jobs:
         runs-on: ubuntu-latest
         steps:
             - uses: actions/checkout@v4
+            # Corepack reads the "packageManager" field in package.json and provides
+            # exactly that Yarn version. It must be enabled BEFORE setup-node, so that
+            # setup-node's yarn cache detection finds a working `yarn` binary.
+            - run: corepack enable
             - uses: actions/setup-node@v4
               with:
                   node-version-file: "package.json"
-            - uses: pnpm/action-setup@v4
-            - run: pnpm install
-            - run: cd packages/tracker && pnpm playwright install --with-deps
-            - run: pnpm turbo build lint typecheck test-ci --concurrency=1
+                  cache: "yarn"
+            # --immutable fails the build if yarn.lock would need to change, which is
+            # what you want in CI: a lockfile drifting silently is how a green PR turns
+            # into a red deploy.
+            - run: yarn install --immutable
+            - run: cd packages/tracker && yarn playwright install --with-deps
+            - run: yarn turbo build lint typecheck test-ci --concurrency=1
             - name: Upload coverage reports to Codecov
               uses: codecov/codecov-action@v3
               env:

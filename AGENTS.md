@@ -303,10 +303,10 @@ await Analite.trackEvent("subscription_created", { value: 4900 });
 ### Commands
 
 ```bash
-pnpm install
-cd packages/server && pnpm run test        # vitest
-cd packages/server && pnpm run typecheck
-cd packages/server && pnpm run lint
+yarn install
+cd packages/server && yarn run test        # vitest
+cd packages/server && yarn run typecheck
+cd packages/server && yarn run lint
 ```
 
 Chart colours are validated for contrast and colour-blind separation per theme;

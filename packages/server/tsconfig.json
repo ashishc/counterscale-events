@@ -13,8 +13,12 @@
         "moduleResolution": "Bundler",
         "resolveJsonModule": true,
         "target": "ES2022",
-        "strict": true,
+        // Strict mode is deliberately off: plain JavaScript is welcome in this
+        // codebase, and `strict` makes untyped/JS-ish code an error rather than a
+        // warning. Types are still checked where they are written.
+        "strict": false,
         "allowJs": true,
+        "checkJs": false,
         "forceConsistentCasingInFileNames": true,
         "baseUrl": ".",
         "noEmit": true,

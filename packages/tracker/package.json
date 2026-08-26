@@ -12,9 +12,9 @@
     "scripts": {
         "build": "vite build -c vite.loader.config.ts && vite build -c vite.module.config.ts && vite build -c vite.server.config.ts",
         "lint": "eslint .",
-        "test": "vitest run && pnpm run test:integration",
+        "test": "vitest run && yarn run test:integration",
         "test:integration": "playwright test && vitest run --config vitest.integration.config.ts",
-        "test-ci": "vitest run --coverage && pnpm run test:integration",
+        "test-ci": "vitest run --coverage && yarn run test:integration",
         "start": "node ./integration/server.js",
         "typecheck": "tsc"
     },
@@ -23,6 +23,7 @@
         "@playwright/test": "^1.49.1",
         "@types/node": "^22.10.2",
         "@vitest/coverage-v8": "~4.0.8",
+        "eslint": "^9.16.0",
         "globals": "^16.0.0",
         "install": "^0.13.0",
         "typescript": "^5.7.2",

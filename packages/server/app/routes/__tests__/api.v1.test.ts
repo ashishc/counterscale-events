@@ -3,8 +3,7 @@ import { describe, expect, test, beforeEach, vi } from "vitest";
 import { loader as metaLoader } from "../api.v1.meta";
 import { loader as statsLoader } from "../api.v1.stats";
 import { loader as timeseriesLoader } from "../api.v1.timeseries";
-import { loader as eventsLoader } from "../api.v1.breakdown";
-import { loader as breakdownLoader } from "../api.v1.breakdown";
+import { loader as eventsLoader , loader as breakdownLoader } from "../api.v1.breakdown";
 
 function makeContext(overrides: Record<string, unknown> = {}) {
     return {

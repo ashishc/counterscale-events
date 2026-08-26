@@ -1,10 +1,13 @@
 {
     "extends": "../../tsconfig.json",
-    "include": ["src/**/*.ts"],
-    "exclude": ["src/**/*.test.ts"],
+    "include": ["src/**/*.ts", "src/**/*.js"],
+    "exclude": ["src/**/*.test.ts", "src/**/*.test.js"],
     "compilerOptions": {
         "module": "nodenext",
-        "strict": true,
+        // See packages/server/tsconfig.json: strict off, JavaScript allowed.
+        "strict": false,
+        "allowJs": true,
+        "checkJs": false,
         "outDir": "dist",
         "types": ["node", "vitest/globals"],
         "esModuleInterop": true

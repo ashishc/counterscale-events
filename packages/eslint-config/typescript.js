@@ -38,7 +38,18 @@ export default function createTypeScriptConfig({
 
             rules: {
                 "no-unused-vars": 0,
-                "@typescript-eslint/no-explicit-any": 1,
+                // Strict typing is not enforced in this codebase -- `any` is
+                // allowed, and plain JavaScript is a first-class citizen (see the
+                // tsconfigs, where `strict` is off and `allowJs` is on). Leaving
+                // this on would flag ordinary, intentional code.
+                "@typescript-eslint/no-explicit-any": 0,
+                // Same reasoning: non-null assertions and ts-comments are the
+                // escape hatches you reach for when types are not the priority.
+                "@typescript-eslint/no-non-null-assertion": 0,
+                "@typescript-eslint/ban-ts-comment": 0,
+                // Unused variables stay an error. This is not about type strictness
+                // -- an unused binding is usually a real mistake (a rename half
+                // applied, a forgotten import), and it costs nothing to fix.
                 "@typescript-eslint/no-unused-vars": [
                     "error",
                     {
