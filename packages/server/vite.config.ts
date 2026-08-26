@@ -21,6 +21,8 @@ export default defineConfig({
     },
     test: {
         environment: "happy-dom",
+        // NOTE: vitest does NOT read this block -- vitest.config.ts takes
+        // precedence. Test settings (setupFiles, pool, coverage) live there.
         // Additionally, this is to load ".env.test" during vitest
         env: loadEnv("test", process.cwd(), ""),
     },

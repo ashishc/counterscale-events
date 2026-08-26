@@ -14,7 +14,7 @@ import { requireAuth } from "~/lib/auth";
 import "vitest-dom/extend-expect";
 
 import { createRoutesStub } from "react-router";
-import { render, screen, waitFor } from "~/lib/test-utils";
+import { cleanup, fireEvent, render, screen, waitFor } from "~/lib/test-utils";
 
 import Dashboard, { loader } from "../dashboard";
 import { AnalyticsEngineAPI } from "~/analytics/query";
@@ -39,6 +39,11 @@ describe("Dashboard route", () => {
     });
 
     afterEach(() => {
+        // Unmounts between tests. Without it the dashboard accumulates across
+        // renders in this file, so role/text queries find duplicates -- previously
+        // worked around with getAllByText, and now a hard error for the tab
+        // buttons, which are identical between mounts.
+        cleanup();
         vi.restoreAllMocks();
     });
 
@@ -324,17 +329,25 @@ describe("Dashboard route", () => {
 
         render(<RemixStub />);
 
+        /**
+         * The breakdowns now live behind tabs, mounted on demand -- each card
+         * fetches on mount, so mounting all fifteen would fire fifteen queries to
+         * render four visible cards. So only the default tab's card is in the
+         * document; the rest are reachable, not rendered.
+         *
+         * This asserts the navigation exists and the default panel rendered, which
+         * is the contract. Asserting every card header at once would require
+         * defeating the lazy mounting the layout exists to provide.
+         */
         await waitFor(() => screen.findByText("Path"));
         expect(screen.getByText("Path")).toBeInTheDocument();
-        expect(screen.getByText("Referrer")).toBeInTheDocument();
-        expect(screen.getByText("Browser")).toBeInTheDocument();
-        expect(screen.getByText("Country")).toBeInTheDocument();
-        expect(screen.getByText("Device")).toBeInTheDocument();
-        expect(screen.getByText("UTM Source")).toBeInTheDocument();
-        expect(screen.getByText("UTM Medium")).toBeInTheDocument();
-        expect(screen.getByText("UTM Campaign")).toBeInTheDocument();
-        expect(screen.getByText("UTM Term")).toBeInTheDocument();
-        expect(screen.getByText("UTM Content")).toBeInTheDocument();
+
+        for (const tab of ["Pages", "Sources", "Events", "Tech", "Campaigns"]) {
+            expect(screen.getByRole("tab", { name: tab })).toBeInTheDocument();
+        }
+
+        // not yet mounted -- behind the Sources tab
+        expect(screen.queryByText("Referrer")).not.toBeInTheDocument();
     });
 
     const defaultMockedLoaderJson = {
@@ -509,26 +522,40 @@ describe("Dashboard route", () => {
 
         render(<RemixStub />);
 
-        // wait until the rows render in the document
-        await waitFor(() => screen.findByText("Chrome"), {
-            // increased timeout because this test was failing on slower environments, e.g. GitHub actions
-            timeout: 5_000,
-        });
+        /**
+         * Walks the tabs rather than expecting every card at once.
+         *
+         * The breakdowns are lazily mounted, so a card only exists once its tab is
+         * selected. This test used to wait for "Chrome" -- now behind Tech -- and
+         * timed out after 5s with no useful message. Clicking through is also a
+         * better test than the old flat assertion: it exercises the navigation a
+         * reader actually uses to reach the data.
+         */
 
-        // assert some of the data we mocked actually rendered into the document
+        // Pages is the default tab, and the KPI strip is always visible.
+        await waitFor(() => screen.findByText("/about"), { timeout: 5_000 });
+
         expect(screen.getByText("2.1K")).toBeInTheDocument(); // view count
         expect(screen.getByText("33")).toBeInTheDocument(); // visitor count
-
         expect(screen.getByText("/about")).toBeInTheDocument();
-        expect(screen.getByText("Chrome")).toBeInTheDocument();
+
+        async function openTab(name: string) {
+            fireEvent.click(screen.getByRole("tab", { name }));
+        }
+
+        await openTab("Sources");
+        await waitFor(() => screen.findByText("google.com"));
         expect(screen.getByText("google.com")).toBeInTheDocument();
-        expect(screen.getByText("Canada")).toBeInTheDocument(); // assert converted CA -> Canada
+        // assert converted CA -> Canada
+        expect(screen.getByText("Canada")).toBeInTheDocument();
+
+        await openTab("Tech");
+        await waitFor(() => screen.findByText("Chrome"));
+        expect(screen.getByText("Chrome")).toBeInTheDocument();
         expect(screen.getByText("Mobile")).toBeInTheDocument();
 
-        // custom events card
-        // NOTE: the "Event" column header is asserted with getAllByText because
-        // this file renders the dashboard more than once without cleanup, so
-        // headers (unlike the row values below) appear multiple times.
+        await openTab("Events");
+        await waitFor(() => screen.findByText("playback_started"));
         expect(screen.getAllByText("Event").length).toBeGreaterThan(0);
         expect(screen.getByText("playback_started")).toBeInTheDocument();
         expect(screen.getByText("book_opened")).toBeInTheDocument();

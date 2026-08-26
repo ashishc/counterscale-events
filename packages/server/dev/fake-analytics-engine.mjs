@@ -135,7 +135,7 @@ const LABELS = {
 };
 
 /** A value for one selected field in one row. */
-function valueFor(field, rand, rowIndex, sql) {
+function valueFor(field, rand, rowIndex) {
     // physical column names resolve to their logical name first, so blob3 gets
     // paths rather than a meaningless number
     const alias = COLUMN_NAMES[field] ?? field;
@@ -210,7 +210,7 @@ function respond(sql) {
                 const t = new Date(Date.now() - (rows - 1 - i) * 3600_000);
                 row[alias] = t.toISOString().slice(0, 19).replace("T", " ");
             } else {
-                row[alias] = valueFor(alias, rand, i, sql);
+                row[alias] = valueFor(alias, rand, i);
             }
         }
         data.push(row);

@@ -257,7 +257,7 @@ describe("Dashboard ErrorBoundary", () => {
             render(<ErrorBoundary />);
 
             expect(
-                screen.getByText("Context when error occurred:"),
+                screen.getByText("When the error occurred"),
             ).toBeInTheDocument();
             expect(screen.getByText("example.com")).toBeInTheDocument();
             expect(screen.getByText("30d")).toBeInTheDocument();
@@ -275,7 +275,7 @@ describe("Dashboard ErrorBoundary", () => {
             render(<ErrorBoundary />);
 
             expect(
-                screen.queryByText("Context when error occurred:"),
+                screen.queryByText("When the error occurred"),
             ).not.toBeInTheDocument();
         });
     });
@@ -340,16 +340,20 @@ describe("Dashboard ErrorBoundary", () => {
             expect(screen.getByText("Server Error")).toBeInTheDocument();
         });
 
-        test("displays warning emoji and proper UI structure", () => {
+        test("displays the error and both recovery actions", () => {
             const error = new Error("Test error");
 
             vi.mocked(useRouteError).mockReturnValue(error);
             vi.mocked(isRouteErrorResponse).mockReturnValue(false);
 
-            const { container } = render(<ErrorBoundary />);
+            render(<ErrorBoundary />);
 
-            expect(screen.getByText("⚠️")).toBeInTheDocument();
-            expect(container.querySelector(".max-w-2xl")).toBeInTheDocument();
+            // Asserts what the reader gets, not how it is drawn. This previously
+            // checked for a "⚠️" text node and a `.max-w-2xl` Tailwind class --
+            // the warning is now an aria-hidden lucide icon and the width is a
+            // Mantine prop, so both assertions described markup rather than
+            // behaviour and broke on a purely visual change.
+            expect(screen.getByText("Application Error")).toBeInTheDocument();
             expect(
                 screen.getByRole("button", { name: "Try Again" }),
             ).toBeInTheDocument();

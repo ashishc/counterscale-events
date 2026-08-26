@@ -279,6 +279,7 @@ export default function TimeRangePicker({
                                         which cannot show the retention limit. */}
                                     <DateTimePicker
                                         label="From"
+                                        aria-label="From date and time"
                                         value={fromDate}
                                         onChange={(v) =>
                                             setFromDate(v ? new Date(v) : null)
@@ -290,6 +291,7 @@ export default function TimeRangePicker({
                                     />
                                     <DateTimePicker
                                         label="To"
+                                        aria-label="To date and time"
                                         value={toDate}
                                         onChange={(v) =>
                                             setToDate(v ? new Date(v) : null)

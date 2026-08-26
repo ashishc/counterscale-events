@@ -48,10 +48,10 @@ describe("Index route", () => {
         });
 
         expect(
-            screen.getByText("Enter your password to access the dashboard"),
+            screen.getByText("Enter your password to access the dashboard."),
         ).toBeInTheDocument();
 
-        expect(screen.getByText("Sign In")).toBeInTheDocument();
+        expect(screen.getByText("Sign in")).toBeInTheDocument();
     });
 
     test("renders authenticated state", async () => {
@@ -78,10 +78,10 @@ describe("Index route", () => {
             screen.getByText("Continue to access your analytics dashboard."),
         ).toBeInTheDocument();
 
-        expect(screen.getByText("Go to Dashboard")).toBeInTheDocument();
+        expect(screen.getByText("Go to dashboard")).toBeInTheDocument();
 
         expect(
-            screen.getByRole("link", { name: "Go to Dashboard" }),
+            screen.getByRole("link", { name: "Go to dashboard" }),
         ).toHaveAttribute("href", "/dashboard");
     });
 });

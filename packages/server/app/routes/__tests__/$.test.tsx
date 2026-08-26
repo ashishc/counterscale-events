@@ -20,10 +20,10 @@ describe("NotFound", () => {
 
     // Check for main elements
     expect(screen.getByText("404")).toBeInTheDocument();
-    expect(screen.getByText("Oops! Page Not Found")).toBeInTheDocument();
+    expect(screen.getByText("Oops! Page not found.")).toBeInTheDocument();
 
     // Check for home link
-    const homeLink = screen.getByText("Return Home");
+    const homeLink = screen.getByText("Return home");
     expect(homeLink).toBeInTheDocument();
     expect(homeLink.closest("a")).toHaveAttribute("href", "/");
   });

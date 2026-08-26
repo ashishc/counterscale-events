@@ -36,8 +36,14 @@ describe("darkModeMediaQuery", () => {
     });
 
     test("returns null when matchMedia is unavailable", () => {
-        // jsdom, and some embedded webviews, have no matchMedia. Callers must
-        // tolerate null rather than assuming a browser.
+        // Some embedded webviews have no matchMedia, and callers must tolerate
+        // null rather than assuming a browser. The absence is created here rather
+        // than inherited from the environment: vitest.setup.ts now shims
+        // matchMedia for every test file (jsdom lacks it, and Mantine throws in an
+        // unbounded loop without it), so relying on it being missing would make
+        // this test pass or fail depending on setup it does not control.
+        delete (window as any).matchMedia;
+
         expect(window.matchMedia).toBeUndefined();
         expect(darkModeMediaQuery()).toBeNull();
     });

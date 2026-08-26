@@ -8,6 +8,11 @@ on:
 jobs:
     deploy:
         runs-on: ubuntu-latest
+        timeout-minutes: 15
+        # `types: [completed]` fires for failed and cancelled runs too, so without
+        # this the deploy shipped to production whatever CI concluded -- the test
+        # suite gated nothing at all.
+        if: github.event.workflow_run.conclusion == 'success'
         steps:
             - uses: actions/checkout@v4
             # See ci.yaml: corepack before setup-node.

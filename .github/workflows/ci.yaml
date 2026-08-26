@@ -7,6 +7,11 @@ on:
 jobs:
     test:
         runs-on: ubuntu-latest
+        # A test run that hangs rather than fails would otherwise sit until the
+        # 6-hour default and burn the whole Actions allowance. This exact failure
+        # happened: a missing window.matchMedia made Mantine throw inside React's
+        # commit phase on every render, looping forever with no output.
+        timeout-minutes: 20
         steps:
             - uses: actions/checkout@v4
             # Corepack reads the "packageManager" field in package.json and provides

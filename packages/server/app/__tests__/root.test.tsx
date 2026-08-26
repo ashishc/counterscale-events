@@ -87,7 +87,9 @@ describe("Root", () => {
         const logoutLink = screen.getByText("Logout");
         expect(logoutLink).toBeInTheDocument();
         expect(logoutLink.closest("a")).toHaveAttribute("href", "/logout");
-        expect(logoutLink.closest("a")).toHaveClass("ml-2");
+        // The `ml-2` class assertion was dropped with Tailwind: spacing is now a
+        // Mantine <Group gap> on the parent, so asserting a utility class here
+        // tested the styling engine rather than the link.
     });
 });
 

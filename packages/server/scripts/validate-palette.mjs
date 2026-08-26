@@ -221,7 +221,8 @@ console.log(`contrast vs surface (need >= ${minContrast}:1)`);
 for (const c of colors) {
     const ratio = contrastRatio(c, surface);
     const line = `${c}  ${ratio.toFixed(2)}:1`;
-    ratio >= minContrast ? pass(line) : fail(`${line}  -- invisible on this surface`);
+    if (ratio >= minContrast) pass(line);
+    else fail(`${line}  -- invisible on this surface`);
 }
 
 console.log(`\nseparation, normal vision (need dE >= ${minDeltaE})`);
@@ -229,7 +230,8 @@ for (let i = 0; i < colors.length; i++) {
     for (let j = i + 1; j < colors.length; j++) {
         const d = deltaE2000(colors[i], colors[j]);
         const line = `${colors[i]} vs ${colors[j]}  dE ${d.toFixed(1)}`;
-        d >= minDeltaE ? pass(line) : fail(`${line}  -- reads as one colour`);
+        if (d >= minDeltaE) pass(line);
+        else fail(`${line}  -- reads as one colour`);
     }
 }
 
@@ -243,9 +245,8 @@ for (const kind of Object.keys(CVD_MATRICES)) {
             const d = deltaE2000(a, b);
             worst = Math.min(worst, d);
             const line = `${colors[i]} vs ${colors[j]}  dE ${d.toFixed(1)}`;
-            d >= minCvdDeltaE
-                ? pass(line)
-                : fail(`${line}  -- indistinguishable under ${kind}`);
+            if (d >= minCvdDeltaE) pass(line);
+            else fail(`${line}  -- indistinguishable under ${kind}`);
         }
     }
     if (colors.length > 1) console.log(`  worst pair: dE ${worst.toFixed(1)}`);
