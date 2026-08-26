@@ -73,6 +73,7 @@ export async function trackEvent(
         eventName,
         opts.props,
         opts.value,
+        client.platform,
     );
 
     await makeRequest(client.reporterUrl, requestParams, client.timeout);
@@ -145,6 +146,7 @@ export async function trackPageview(
         referrer,
         utmParams,
         "1",
+        client.platform,
     );
 
     await makeRequest(client.reporterUrl, requestParams, client.timeout);

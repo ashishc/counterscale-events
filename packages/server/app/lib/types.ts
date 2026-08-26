@@ -13,6 +13,8 @@ export interface SearchFilters {
     utmContent?: string;
     // scopes the dashboard to a single custom event instead of pageviews
     eventName?: string;
+    /** which app reported the hit: web | android | macos | extension */
+    platform?: string;
 }
 
 export interface User {

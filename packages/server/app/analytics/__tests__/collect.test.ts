@@ -28,11 +28,16 @@ function generateRequestParams(headers: Record<string, string>) {
                 ut: "running_shoes",
                 uco: "ad1",
             }).toString(),
-        headers: {
-            get: (_header: string) => {
-                return headers[_header];
-            },
-        },
+        // Real headers, NOT a hand-rolled `{ get }` shim.
+        //
+        // node-mocks-http >= 1.18 wraps `headers` in a Proxy that supplies its own
+        // Fetch-style `get()` reading from the request's actual header map. A shim
+        // passed in here is therefore silently shadowed: `headers.get("...")` starts
+        // returning undefined for every name, every request looks like a first visit,
+        // and the newVisitor/bounce assertions fail with no hint as to why. Passing
+        // the headers themselves lets that built-in accessor answer correctly, and
+        // matches how the handler reads them in production.
+        headers,
         // Cloudflare-specific request properties
         cf: {
             country: "US",
@@ -136,6 +141,7 @@ describe("collectRequestHandler", () => {
                 "ad1", // utm_content
                 "", // event name (empty = pageview)
                 "", // event props
+                "", // platform (empty = not declared by the client)
             ],
             doubles: [
                 1, // new visitor
@@ -383,10 +389,13 @@ describe("collectRequestHandler", () => {
             } as AnalyticsEngineDataset,
         } as Env;
 
-        const request = generateRequestParams({
-            "user-agent":
-                "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/51.0.2704.103 Safari/537.36",
-        });
+        const request = httpMocks.createRequest(
+            // @ts-expect-error - we're mocking the request object
+            generateRequestParams({
+                "user-agent":
+                    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/51.0.2704.103 Safari/537.36",
+            }),
+        );
 
         collectRequestHandler(request as any, env, {
             country: "US",
@@ -410,17 +419,21 @@ describe("collectRequestHandler", () => {
             } as AnalyticsEngineDataset,
         } as Env;
 
-        const request = generateRequestParams({
+        const params = generateRequestParams({
             "user-agent":
                 "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/51.0.2704.103 Safari/537.36",
         });
-        // Remove UTM parameters from URL
-        request.url = request.url
+        // Remove UTM parameters from URL. Done before createRequest, because the
+        // mock parses the URL into query params at construction time.
+        params.url = params.url
             .replace(/&us=[^&]*/, "")
             .replace(/&um=[^&]*/, "")
             .replace(/&uc=[^&]*/, "")
             .replace(/&ut=[^&]*/, "")
             .replace(/&uco=[^&]*/, "");
+
+        // @ts-expect-error - we're mocking the request object
+        const request = httpMocks.createRequest(params);
 
         collectRequestHandler(request as any, env, {
             country: "US",

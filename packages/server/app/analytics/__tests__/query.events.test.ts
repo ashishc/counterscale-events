@@ -10,9 +10,13 @@ import {
 
 import { alignDownToMinutes, AnalyticsEngineAPI } from "../query";
 import {
+    EVENT_AGGREGATES,
     getEventCountsByName,
     getEventPropsCounts,
     getEventTotal,
+    getEventValueStats,
+    isEventAggregate,
+    type EventAggregate,
 } from "../query.events";
 
 function createFetchResponse<T>(data: T) {
@@ -526,5 +530,105 @@ describe("event queries", () => {
             const result = await getEventTotal(api, "example.com", "7d", "UTC");
             expect(result).toBe(0);
         });
+    });
+});
+
+describe("event value aggregations", () => {
+    const api = new AnalyticsEngineAPI("test_account", "test_token");
+    let fetch: Mock;
+
+    beforeEach(() => {
+        fetch = global.fetch = vi.fn();
+        fetch.mockResolvedValue(createFetchResponse({ data: [] }));
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date("2024-01-18T09:33:02").getTime());
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.restoreAllMocks();
+    });
+
+    const win = { start: new Date("2024-01-11T00:00:00Z"), end: new Date("2024-01-18T00:00:00Z") };
+    const sql = async (agg: EventAggregate) => {
+        await getEventValueStats(api, "example.com", agg, win, "UTC");
+        return normalize(sqlFor(fetch));
+    };
+
+    /**
+     * SAMPLING IS WHAT THESE TESTS ARE REALLY GUARDING. Analytics Engine may store one
+     * row for many real events, so the naive spelling of each aggregation is silently
+     * wrong -- and wrong in a way no reader of the dashboard could detect. These pin
+     * the weighted forms.
+     */
+    test("sum scales each value by the sample interval", async () => {
+        expect(await sql("sum")).toContain("SUM(double4 * _sample_interval) as stat");
+    });
+
+    test("avg is the sampled total over the sampled count, not AVG()", async () => {
+        const q = await sql("avg");
+        expect(q).toContain(
+            "SUM(double4 * _sample_interval) / SUM(_sample_interval) as stat",
+        );
+        // AVG(double4) would weight every STORED row equally, so a heavily sampled
+        // bucket would count the same as an unsampled one.
+        expect(q).not.toContain("AVG(double4)");
+    });
+
+    test.each([
+        ["p50", "0.5"],
+        ["p90", "0.9"],
+        ["p99", "0.99"],
+    ] as const)("%s uses the weighted quantile at %s", async (agg, q) => {
+        expect(await sql(agg)).toContain(
+            `quantileExactWeighted(${q})(double4, _sample_interval) as stat`,
+        );
+    });
+
+    /**
+     * collect.ts writes eventValue: 0 for every event sent without a value, so the
+     * dataset cannot tell "no value" from "zero". Left in, an event fired 10,000 times
+     * without a value would drag every percentile to 0.
+     */
+    test("value aggregations exclude rows carrying no value", async () => {
+        for (const agg of ["sum", "avg", "p50", "p90", "p99"] as const) {
+            expect(await sql(agg)).toContain("AND double4 != 0");
+        }
+    });
+
+    test("plain counts do NOT exclude them -- a valueless event is still an event", async () => {
+        await getEventCountsByName(api, "example.com", win, "UTC");
+        expect(normalize(sqlFor(fetch))).not.toContain("AND double4 != 0");
+    });
+
+    // A statistic without its sample size cannot be judged: a p99 over three events is
+    // noise. The count is part of the query's contract, not a UI nicety.
+    test("every row carries its sample size", async () => {
+        const q = await sql("p99");
+        expect(q).toContain("SUM(_sample_interval) as count");
+    });
+
+    test("orders by the statistic, so the slowest thing is first", async () => {
+        expect(await sql("p99")).toContain("ORDER BY stat DESC");
+    });
+
+    test("still scoped to custom events only", async () => {
+        expect(await sql("p90")).toContain("AND blob16 != ''");
+    });
+
+    test("returns [name, stat, count] triples", async () => {
+        fetch.mockResolvedValue(
+            createFetchResponse({
+                data: [{ eventName: "synth_ms", stat: 812.5, count: 4210 }],
+            }),
+        );
+        const rows = await getEventValueStats(api, "example.com", "p90", win, "UTC");
+        expect(rows).toEqual([["synth_ms", 812.5, 4210]]);
+    });
+
+    test("isEventAggregate accepts the six and rejects anything else", () => {
+        for (const a of EVENT_AGGREGATES) expect(isEventAggregate(a)).toBe(true);
+        for (const a of ["p95", "median", "COUNT", "", null, 5])
+            expect(isEventAggregate(a)).toBe(false);
     });
 });

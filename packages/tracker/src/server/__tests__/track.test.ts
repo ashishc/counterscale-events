@@ -219,6 +219,7 @@ describe("trackPageview", () => {
                 "",
                 mergedParams,
                 "1",
+                "server",
             );
         });
 
@@ -306,6 +307,7 @@ describe("trackPageview", () => {
                 "https://referrer.com",
                 {},
                 "1",
+                "server",
             );
 
             expect(makeRequest).toHaveBeenCalledWith(

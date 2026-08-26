@@ -37,6 +37,11 @@ export const ColumnMappings = {
     // arbitrary event properties, JSON-encoded, e.g. {"voice":"ryan"}
     eventProps: "blob17",
 
+    // which surface the hit came from: "web", "android", "macos", "extension".
+    // A first-class dimension rather than an event property, so pageviews can be
+    // split by platform too and one deployment can serve several apps.
+    platform: "blob18",
+
     /**
      * doubles
      */
@@ -58,6 +63,7 @@ export const ColumnMappings = {
 // are length-capped.
 export const MAX_EVENT_NAME_LENGTH = 128;
 export const MAX_EVENT_PROPS_LENGTH = 1024;
+export const MAX_PLATFORM_LENGTH = 32;
 
 /**
  * Event names are the ONLY event field interpolated into SQL (see eventScopeSql
@@ -72,6 +78,15 @@ export const MAX_EVENT_PROPS_LENGTH = 1024;
  */
 export function sanitizeEventName(value: string): string {
     return value.replace(/['"\\]/g, "").slice(0, MAX_EVENT_NAME_LENGTH);
+}
+
+/**
+ * Platform is interpolated into SQL by filtersToSql, so it gets the same
+ * quote-stripping treatment as event names, with a shorter cap -- these are
+ * short identifiers, not free text.
+ */
+export function sanitizePlatform(value: string): string {
+    return value.replace(/['"\\]/g, "").slice(0, MAX_PLATFORM_LENGTH);
 }
 
 /**

@@ -123,6 +123,7 @@ export async function trackPageview(
         referrer,
         utmParams,
         hitType,
+        client.platform,
     );
 
     makeRequest(client.reporterUrl, requestParams);
@@ -173,6 +174,7 @@ export function trackEvent(
         eventName,
         opts.props,
         opts.value,
+        client.platform,
     );
 
     makeRequest(client.reporterUrl, requestParams);

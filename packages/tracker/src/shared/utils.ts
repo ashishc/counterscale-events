@@ -113,3 +113,40 @@ export function queryParamStringify(
             .join("&")
     );
 }
+
+/**
+ * Best-effort guess at the surface we are running on.
+ *
+ * Deliberately conservative: an unrecognised environment reports "web" rather
+ * than inventing a label, because a wrong platform is worse than a generic one.
+ * Callers that know better should pass `platform` to init() explicitly -- a
+ * Tauri build, for instance, knows its target at compile time.
+ */
+export function detectPlatform(): string {
+    // browser extensions expose a runtime with an extension id
+    try {
+        const g = globalThis as unknown as {
+            chrome?: { runtime?: { id?: string } };
+            browser?: { runtime?: { id?: string } };
+        };
+        if (g.chrome?.runtime?.id || g.browser?.runtime?.id) return "extension";
+    } catch {
+        // ignore
+    }
+
+    // Tauri injects globals into the webview
+    try {
+        const g = globalThis as unknown as Record<string, unknown>;
+        if (g.__TAURI__ || g.__TAURI_INTERNALS__) return "tauri";
+    } catch {
+        // ignore
+    }
+
+    if (typeof navigator === "undefined") return "web";
+
+    const ua = navigator.userAgent || "";
+    if (/Android/i.test(ua)) return "android";
+    if (/iPhone|iPad|iPod/i.test(ua)) return "ios";
+
+    return "web";
+}

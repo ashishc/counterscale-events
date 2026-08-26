@@ -1,7 +1,11 @@
 import type { AnalyticsEngineDataset } from "@cloudflare/workers-types";
 import { IDevice, UAParser } from "ua-parser-js";
 import { maskBrowserVersion } from "~/lib/utils";
-import { MAX_EVENT_PROPS_LENGTH, sanitizeEventName } from "./schema";
+import {
+    MAX_EVENT_PROPS_LENGTH,
+    sanitizeEventName,
+    sanitizePlatform,
+} from "./schema";
 
 // Cookieless visitor/session tracking
 // Uses the approach described here: https://notes.normally.com/cookieless-unique-visitor-counts/
@@ -237,6 +241,8 @@ export function collectRequestHandler(
         eventName: eventName,
         eventProps: normalizeEventProps(params.ep),
         eventValue: isEvent ? parseEventValue(params.ev) : 0,
+        // which surface reported this hit; "" when the client does not say
+        platform: params.pf ? sanitizePlatform(params.pf) : "",
     };
 
     // NOTE: location is derived from Cloudflare-specific request properties
@@ -298,6 +304,7 @@ interface DataPoint {
     utmContent?: string;
     eventName?: string;
     eventProps?: string;
+    platform?: string;
 
     // doubles
     newVisitor: number;
@@ -333,6 +340,7 @@ export function writeDataPoint(
             data.utmContent || "", // blob15
             data.eventName || "", // blob16
             data.eventProps || "", // blob17
+            data.platform || "", // blob18
         ],
         doubles: [
             data.newVisitor || 0,

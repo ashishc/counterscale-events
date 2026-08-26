@@ -59,6 +59,7 @@ export const DIMENSIONS = [
     "utmCampaign",
     "utmTerm",
     "utmContent",
+    "platform",
 ] as const;
 
 export type Dimension = (typeof DIMENSIONS)[number];

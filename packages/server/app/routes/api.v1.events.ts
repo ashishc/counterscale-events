@@ -8,9 +8,13 @@ import {
     requireApiAuth,
 } from "~/lib/api";
 import {
+    EVENT_AGGREGATES,
     getEventCountsByName,
     getEventPropsCounts,
     getEventTotal,
+    getEventValueStats,
+    isEventAggregate,
+    type EventAggregate,
 } from "~/analytics/query.events";
 
 /**
@@ -70,6 +74,52 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
             });
         }
 
+        // ?agg= selects a statistic over the event's numeric value. Unlike the
+        // dashboard loader, an unrecognised value is REJECTED rather than defaulting
+        // to count: an API caller asking for "p95" and silently receiving occurrence
+        // counts would compute something wrong and never know.
+        const rawAgg = new URL(request.url).searchParams.get("agg");
+        if (rawAgg !== null && !isEventAggregate(rawAgg)) {
+            return apiError(
+                `Unknown agg "${rawAgg}". Expected one of: ${EVENT_AGGREGATES.join(", ")}`,
+                400,
+            );
+        }
+        // Cast is sound: the guard above returned 400 for anything that is neither
+        // null nor a valid aggregate. It is needed because with `strictNullChecks`
+        // off TypeScript does not track the null out of `rawAgg`, so the narrowing
+        // from isEventAggregate does not survive to here.
+        const agg = (rawAgg ?? "count") as EventAggregate;
+
+        if (agg !== "count") {
+            const rows = await getEventValueStats(
+                analyticsEngine,
+                site,
+                agg,
+                window,
+                timezone,
+                filters,
+                page,
+                limit,
+            );
+
+            return apiJson({
+                site,
+                interval,
+                timezone,
+                agg,
+                // `count` rides along with every row because a statistic without its
+                // sample size cannot be judged — see getEventValueStats.
+                events: rows.map(([eventName, stat, count]) => ({
+                    eventName,
+                    [agg]: stat,
+                    count,
+                })),
+                page,
+                sampled: true,
+            });
+        }
+
         const events = await getEventCountsByName(
             analyticsEngine,
             site,
@@ -84,6 +134,7 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
             site,
             interval,
             timezone,
+            agg,
             events: events.map(([eventName, count]) => ({ eventName, count })),
             page,
             sampled: true,

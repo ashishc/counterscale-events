@@ -4,6 +4,7 @@ export type CollectRequestParams = {
     r: string; // referrer
     sid: string; // siteId
     ht?: string; // hit type
+    pf?: string; // platform: web | android | macos | ios | windows | linux | extension
     e?: string; // custom event name (absent/empty means pageview)
     ep?: string; // custom event properties, JSON-encoded
     ev?: string; // custom event numeric value
@@ -30,6 +31,12 @@ export type BaseClientConfig = {
     siteId: string;
     reporterUrl: string;
     reportOnLocalhost?: boolean;
+    /**
+     * Which surface this build runs on: "web", "android", "macos", "extension"...
+     * Recorded as a first-class dimension so one deployment can serve several
+     * apps and still tell them apart. Auto-detected when omitted.
+     */
+    platform?: string;
 };
 
 export type CacheResponse = {

@@ -4,12 +4,15 @@ export class ServerClient {
     siteId: string;
     reporterUrl: string;
     reportOnLocalhost = false;
+    platform: string;
     userAgent?: string;
     timeout = 1000;
 
     constructor(opts: ServerClientOpts) {
         this.siteId = opts.siteId;
         this.reporterUrl = opts.reporterUrl;
+        // server-side has no UA to sniff, so default to a neutral label
+        this.platform = opts.platform || "server";
 
         if (opts.reportOnLocalhost) {
             this.reportOnLocalhost = opts.reportOnLocalhost;

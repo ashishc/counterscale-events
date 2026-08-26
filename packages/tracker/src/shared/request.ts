@@ -15,6 +15,7 @@ export function buildEventRequestParams(
     eventName: string,
     props?: EventProps,
     value?: number,
+    platform?: string,
 ): CollectRequestParams {
     const params: CollectRequestParams = {
         p: path,
@@ -23,6 +24,10 @@ export function buildEventRequestParams(
         sid: siteId,
         e: eventName,
     };
+
+    if (platform) {
+        params.pf = platform;
+    }
 
     if (props && Object.keys(props).length > 0) {
         params.ep = JSON.stringify(props);
@@ -42,6 +47,7 @@ export function buildCollectRequestParams(
     referrer: string,
     utmParams: UtmParams = {},
     hitType?: string,
+    platform?: string,
 ): CollectRequestParams {
     const params: CollectRequestParams = {
         p: path,
@@ -49,6 +55,10 @@ export function buildCollectRequestParams(
         r: referrer,
         sid: siteId,
     };
+
+    if (platform) {
+        params.pf = platform;
+    }
 
     if (hitType) {
         params.ht = hitType;

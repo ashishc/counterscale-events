@@ -1,4 +1,5 @@
 import { autoTrackPageviews } from "./track";
+import { detectPlatform } from "../shared/utils";
 import type { BaseClientConfig } from "../shared/types";
 
 export type ClientOpts = BaseClientConfig & {
@@ -9,12 +10,15 @@ export class Client {
     siteId: string;
     reporterUrl: string;
     reportOnLocalhost = false;
+    /** resolved once at init; explicit config wins over detection */
+    platform: string;
 
     _cleanupAutoTrackPageviews?: () => void;
 
     constructor(opts: ClientOpts) {
         this.siteId = opts.siteId;
         this.reporterUrl = opts.reporterUrl;
+        this.platform = opts.platform || detectPlatform();
 
         if (opts.reportOnLocalhost) {
             this.reportOnLocalhost = opts.reportOnLocalhost;

@@ -217,6 +217,7 @@ export function filtersToSql(filters: SearchFilters) {
         "utmCampaign",
         "utmTerm",
         "utmContent",
+        "platform",
     ];
 
     let filterStr = "";
@@ -249,11 +250,20 @@ export class AnalyticsEngineAPI {
     };
     defaultUrl: string;
 
-    constructor(cfAccountId: string, cfApiToken: string) {
+    /**
+     * @param sqlUrl Overrides the Analytics Engine SQL endpoint. Intended for
+     *   local development against a stub that speaks the same response shape, so
+     *   the dashboard can be worked on without production credentials. Supplied
+     *   from the CF_SQL_URL variable in load-context.ts; when unset (which is
+     *   always, in production) the real Cloudflare endpoint is used.
+     */
+    constructor(cfAccountId: string, cfApiToken: string, sqlUrl?: string) {
         this.cfAccountId = cfAccountId;
         this.cfApiToken = cfApiToken;
 
-        this.defaultUrl = `https://api.cloudflare.com/client/v4/accounts/${this.cfAccountId}/analytics_engine/sql`;
+        this.defaultUrl =
+            sqlUrl ||
+            `https://api.cloudflare.com/client/v4/accounts/${this.cfAccountId}/analytics_engine/sql`;
         this.defaultHeaders = {
             "content-type": "application/json;charset=UTF-8",
             "X-Source": "Cloudflare-Workers",
@@ -854,6 +864,32 @@ export class AnalyticsEngineAPI {
             filters,
             page,
         );
+    }
+
+    async getCountByPlatform(
+        siteId: string,
+        interval: TimeSelection,
+        tz?: string,
+        filters: SearchFilters = {},
+        page: number = 1,
+    ): Promise<[platform: string, visitors: number, views: number][]> {
+        const allCountsResultPromise = this.getAllCountsByColumn(
+            siteId,
+            "platform",
+            interval,
+            tz,
+            filters,
+            page,
+        );
+
+        return allCountsResultPromise.then((allCountsResult) => {
+            const result: [string, number, number][] = [];
+            for (const [key] of Object.entries(allCountsResult)) {
+                const record = allCountsResult[key];
+                result.push([key, record.visitors, record.views]);
+            }
+            return result.sort((a, b) => b[1] - a[1]);
+        });
     }
 
     async getCountByDeviceType(
