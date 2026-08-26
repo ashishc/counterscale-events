@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, test, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, cleanup, fireEvent, screen } from "@testing-library/react";
+import { render, cleanup, fireEvent, screen } from "~/lib/test-utils";
 import "vitest-dom/extend-expect";
 import * as RemixReact from "react-router";
 

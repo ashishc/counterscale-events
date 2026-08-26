@@ -25,6 +25,9 @@ export const getLoadContext: GetLoadContext = ({ context }) => {
     const analyticsEngine = new AnalyticsEngineAPI(
         context.cloudflare.env.CF_ACCOUNT_ID,
         context.cloudflare.env.CF_BEARER_TOKEN,
+        // Local development only: point the SQL client at a stub. Unset in every
+        // deployed environment, so the real Cloudflare endpoint is used.
+        (context.cloudflare.env as { CF_SQL_URL?: string }).CF_SQL_URL,
     );
 
     return {

@@ -1,19 +1,19 @@
 import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "~/components/ui/select";
-import {
+    Alert,
+    Box,
+    Button,
     Card,
-    CardContent,
-    CardDescription,
-    CardFooter,
-    CardHeader,
-    CardTitle,
-} from "~/components/ui/card";
-import { Button } from "~/components/ui/button";
+    Code,
+    Group,
+    List,
+    Select,
+    SimpleGrid,
+    Stack,
+    Tabs,
+    Text,
+    Title,
+} from "@mantine/core";
+import { AlertTriangle } from "lucide-react";
 
 import { useMemo } from "react";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
@@ -33,6 +33,7 @@ import { BrowserCard } from "./resources.browser";
 import { BrowserVersionCard } from "./resources.browserversion";
 import { CountryCard } from "./resources.country";
 import { DeviceCard } from "./resources.device";
+import { PlatformCard } from "./resources.platform";
 import { UtmSourceCard } from "./resources.utm-source";
 import { UtmMediumCard } from "./resources.utm-medium";
 import { UtmCampaignCard } from "./resources.utm-campaign";
@@ -133,8 +134,16 @@ export const loader = async ({ context, request }: LoaderFunctionArgs) => {
     try {
         out = {
             siteId: actualSiteId,
-            sites: (await sitesByHits).map(
-                ([site, _]: [string, number]) => site,
+            // De-duplicated defensively. GROUP BY siteId should never repeat a
+            // value, but the site list feeds a <Select>, and Mantine throws on
+            // duplicate option values -- turning a surprising row into a blank
+            // 500 page for the whole dashboard. A Set is cheaper than that risk.
+            sites: Array.from(
+                new Set(
+                    (await sitesByHits).map(
+                        ([site, _]: [string, number]) => site,
+                    ),
+                ),
             ),
             intervalType,
             interval,
@@ -267,180 +276,140 @@ export default function Dashboard() {
         ],
     );
 
+    /**
+     * Breakdown cards, grouped into tabs rather than stacked.
+     *
+     * WHY TABS. The previous layout was fifteen equal-weight cards in one column,
+     * so "how is my site doing?" and "which UTM term converted?" had identical
+     * prominence and answering the first meant scrolling past the second. Grouping
+     * pushes the long tail one click away and leaves the top of the page to the
+     * numbers that actually describe status.
+     *
+     * The panels are mounted lazily via keepMounted={false}: each card fetches on
+     * mount, so mounting all fifteen would fire fifteen Analytics Engine queries to
+     * render four visible cards.
+     */
+    const cardProps = {
+        siteId: data.siteId,
+        interval: data.interval,
+        filters: data.filters,
+        onFilterChange: handleFilterChange,
+        timezone: userTimezone,
+    };
+
     return (
         <TimeframeParamsProvider value={timeframeParams}>
-        <div style={{ fontFamily: "system-ui, sans-serif", lineHeight: "1.8" }}>
-            <div className="w-full mb-4 flex gap-4 flex-wrap">
-                <div className="lg:basis-1/5-gap-4 sm:basis-1/4-gap-4 basis-1/2-gap-4">
+            <Stack gap="md">
+                {/* ---- toolbar: what am I looking at, and over what window ---- */}
+                <Group justify="space-between" align="flex-start" wrap="wrap" gap="sm">
                     <Select
-                        defaultValue={data.siteId}
-                        onValueChange={(site) => changeSite(site)}
-                    >
-                        <SelectTrigger>
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {/* SelectItem explodes if given an empty string for `value` so coerce to @unknown */}
-                            {data.sites.map((siteId: string) => (
-                                <SelectItem
-                                    key={`k-${siteId}`}
-                                    value={siteId || "@unknown"}
-                                >
-                                    {siteId || "(unknown)"}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </div>
+                        value={data.siteId || "@unknown"}
+                        onChange={(site) => site && changeSite(site)}
+                        // SelectItem explodes on an empty string value, so coerce
+                        data={data.sites.map((siteId: string) => ({
+                            value: siteId || "@unknown",
+                            label: siteId || "(unknown)",
+                        }))}
+                        aria-label="Site"
+                        placeholder="Select a site"
+                        searchable={data.sites.length > 8}
+                        allowDeselect={false}
+                        w={220}
+                    />
 
-                <TimeRangePicker
-                    mode={timeframe.mode}
-                    last={timeframe.last}
-                    from={timeframe.from}
-                    to={timeframe.to}
-                    windowStart={timeframe.start}
-                    windowEnd={timeframe.end}
-                    windowLabel={timeframe.label}
-                    buckets={data.buckets ?? []}
-                    bucketId={data.bucketId}
-                    error={timeframe.error}
-                    onRelativeChange={handleRelativeChange}
-                    onAbsoluteChange={handleAbsoluteChange}
-                    onBucketChange={handleBucketChange}
+                    <TimeRangePicker
+                        mode={timeframe.mode}
+                        last={timeframe.last}
+                        from={timeframe.from}
+                        to={timeframe.to}
+                        windowStart={timeframe.start}
+                        windowEnd={timeframe.end}
+                        windowLabel={timeframe.label}
+                        buckets={data.buckets ?? []}
+                        bucketId={data.bucketId}
+                        error={timeframe.error}
+                        onRelativeChange={handleRelativeChange}
+                        onAbsoluteChange={handleAbsoluteChange}
+                        onBucketChange={handleBucketChange}
+                    />
+                </Group>
+
+                <SearchFilterBadges
+                    filters={data.filters}
+                    onFilterDelete={handleFilterDelete}
                 />
 
-                                <div className="basis-auto flex">
-                    <div className="m-auto">
-                        <SearchFilterBadges
-                            filters={data.filters}
-                            onFilterDelete={handleFilterDelete}
-                        />
-                    </div>
-                </div>
-            </div>
-
-            <div className="transition" style={{ opacity: loading ? 0.6 : 1 }}>
-                <div className="w-full mb-4">
-                    <StatsCard
-                        siteId={data.siteId}
-                        interval={data.interval}
-                        filters={data.filters}
-                        timezone={userTimezone}
-                    />
-                </div>
-                <div className="w-full mb-4">
-                    <TimeSeriesCard
-                        siteId={data.siteId}
-                        interval={data.interval}
-                        filters={data.filters}
-                        timezone={userTimezone}
-                        bucket={data.bucketId}
-                    />
-                </div>
-                <div className="grid md:grid-cols-2 gap-4 mb-4">
-                    <PathsCard
-                        siteId={data.siteId}
-                        interval={data.interval}
-                        filters={data.filters}
-                        onFilterChange={handleFilterChange}
-                        timezone={userTimezone}
-                    />
-                    <ReferrerCard
-                        siteId={data.siteId}
-                        interval={data.interval}
-                        filters={data.filters}
-                        onFilterChange={handleFilterChange}
-                        timezone={userTimezone}
-                    />
-                </div>
-                <div className="w-full mb-4">
-                    <EventsCard
-                        siteId={data.siteId}
-                        interval={data.interval}
-                        filters={data.filters}
-                        onFilterChange={handleFilterChange}
-                        timezone={userTimezone}
-                    />
-                </div>
-                <div className="grid md:grid-cols-3 gap-4 mb-4">
-                    {data.filters && data.filters.browserName ? (
-                        <BrowserVersionCard
+                {/* ---- status: the headline numbers, then the shape over time ---- */}
+                <Box opacity={loading ? 0.65 : 1} style={{ transition: "opacity 150ms" }}>
+                    <Stack gap="md">
+                        <StatsCard
                             siteId={data.siteId}
                             interval={data.interval}
                             filters={data.filters}
-                            onFilterChange={handleFilterChange}
                             timezone={userTimezone}
                         />
-                    ) : (
-                        <BrowserCard
+
+                        <TimeSeriesCard
                             siteId={data.siteId}
                             interval={data.interval}
                             filters={data.filters}
-                            onFilterChange={handleFilterChange}
                             timezone={userTimezone}
+                            bucket={data.bucketId}
                         />
-                    )}
 
-                    <CountryCard
-                        siteId={data.siteId}
-                        interval={data.interval}
-                        filters={data.filters}
-                        onFilterChange={handleFilterChange}
-                        timezone={userTimezone}
-                    />
+                        {/* ---- detail: everything else, one click away ---- */}
+                        <Tabs defaultValue="pages" keepMounted={false}>
+                            <Tabs.List>
+                                <Tabs.Tab value="pages">Pages</Tabs.Tab>
+                                <Tabs.Tab value="sources">Sources</Tabs.Tab>
+                                <Tabs.Tab value="events">Events</Tabs.Tab>
+                                <Tabs.Tab value="tech">Tech</Tabs.Tab>
+                                <Tabs.Tab value="campaigns">Campaigns</Tabs.Tab>
+                            </Tabs.List>
 
-                    <DeviceCard
-                        siteId={data.siteId}
-                        interval={data.interval}
-                        filters={data.filters}
-                        onFilterChange={handleFilterChange}
-                        timezone={userTimezone}
-                    />
-                </div>
-                <div className="grid md:grid-cols-3 gap-4 mb-4">
-                    <UtmSourceCard
-                        siteId={data.siteId}
-                        interval={data.interval}
-                        filters={data.filters}
-                        onFilterChange={handleFilterChange}
-                        timezone={userTimezone}
-                    />
+                            <Tabs.Panel value="pages" pt="md">
+                                <PathsCard {...cardProps} />
+                            </Tabs.Panel>
 
-                    <UtmMediumCard
-                        siteId={data.siteId}
-                        interval={data.interval}
-                        filters={data.filters}
-                        onFilterChange={handleFilterChange}
-                        timezone={userTimezone}
-                    />
+                            <Tabs.Panel value="sources" pt="md">
+                                <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
+                                    <ReferrerCard {...cardProps} />
+                                    <CountryCard {...cardProps} />
+                                </SimpleGrid>
+                            </Tabs.Panel>
 
-                    <UtmCampaignCard
-                        siteId={data.siteId}
-                        interval={data.interval}
-                        filters={data.filters}
-                        onFilterChange={handleFilterChange}
-                        timezone={userTimezone}
-                    />
-                </div>
-                <div className="grid md:grid-cols-2 gap-4 mb-4">
-                    <UtmTermCard
-                        siteId={data.siteId}
-                        interval={data.interval}
-                        filters={data.filters}
-                        onFilterChange={handleFilterChange}
-                        timezone={userTimezone}
-                    />
+                            <Tabs.Panel value="events" pt="md">
+                                <EventsCard {...cardProps} />
+                            </Tabs.Panel>
 
-                    <UtmContentCard
-                        siteId={data.siteId}
-                        interval={data.interval}
-                        filters={data.filters}
-                        onFilterChange={handleFilterChange}
-                        timezone={userTimezone}
-                    />
-                </div>
-            </div>
-        </div>
+                            <Tabs.Panel value="tech" pt="md">
+                                <SimpleGrid cols={{ base: 1, md: 3 }} spacing="md">
+                                    {/* Drilling into a browser swaps this card for
+                                        its versions, rather than adding a second
+                                        near-identical card beside it. */}
+                                    {data.filters?.browserName ? (
+                                        <BrowserVersionCard {...cardProps} />
+                                    ) : (
+                                        <BrowserCard {...cardProps} />
+                                    )}
+                                    <DeviceCard {...cardProps} />
+                                    <PlatformCard {...cardProps} />
+                                </SimpleGrid>
+                            </Tabs.Panel>
+
+                            <Tabs.Panel value="campaigns" pt="md">
+                                <SimpleGrid cols={{ base: 1, md: 3 }} spacing="md">
+                                    <UtmSourceCard {...cardProps} />
+                                    <UtmMediumCard {...cardProps} />
+                                    <UtmCampaignCard {...cardProps} />
+                                    <UtmTermCard {...cardProps} />
+                                    <UtmContentCard {...cardProps} />
+                                </SimpleGrid>
+                            </Tabs.Panel>
+                        </Tabs>
+                    </Stack>
+                </Box>
+            </Stack>
         </TimeframeParamsProvider>
     );
 }
@@ -581,69 +550,55 @@ export function ErrorBoundary() {
     console.error("Dashboard Error:", error);
 
     return (
-        <div className="flex items-center justify-center min-h-[400px] p-4">
-            <Card className="max-w-2xl w-full">
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                        <span className="text-2xl">⚠️</span>
-                        {errorInfo.title}
-                    </CardTitle>
-                    <CardDescription className="text-base">
-                        {errorInfo.message}
-                    </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                    <div className="bg-muted p-4 rounded-lg">
-                        <p className="text-sm text-muted-foreground">
-                            <strong>Suggestion:</strong> {errorInfo.suggestion}
-                        </p>
-                    </div>
+        <Group justify="center" py="xl">
+            <Card maw={640} w="100%" p="lg">
+                <Stack gap="md">
+                    <Group gap="sm" wrap="nowrap" align="flex-start">
+                        <AlertTriangle
+                            size={22}
+                            aria-hidden="true"
+                            color="var(--mantine-color-orange-6)"
+                            style={{ flexShrink: 0, marginTop: 2 }}
+                        />
+                        <Stack gap={4}>
+                            <Title order={2}>{errorInfo.title}</Title>
+                            <Text c="dimmed">{errorInfo.message}</Text>
+                        </Stack>
+                    </Group>
+
+                    {/* The suggestion is the actionable part, so it gets the
+                        callout rather than being a third paragraph of grey text. */}
+                    <Alert variant="light" color="blue" title="Suggestion">
+                        <Text size="sm">{errorInfo.suggestion}</Text>
+                    </Alert>
 
                     {errorInfo.showContext && (siteId || interval !== "7d") && (
-                        <div className="bg-muted p-4 rounded-lg">
-                            <p className="text-sm text-muted-foreground mb-2">
-                                <strong>Context when error occurred:</strong>
-                            </p>
-                            <ul className="text-sm text-muted-foreground space-y-1">
+                        <Alert variant="default" title="When the error occurred">
+                            <List size="sm" spacing={4}>
                                 {siteId && (
-                                    <li>
-                                        • Site:{" "}
-                                        <code className="bg-background px-1 rounded">
-                                            {siteId}
-                                        </code>
-                                    </li>
+                                    <List.Item>
+                                        Site: <Code>{siteId}</Code>
+                                    </List.Item>
                                 )}
-                                <li>
-                                    • Time Range:{" "}
-                                    <code className="bg-background px-1 rounded">
-                                        {interval}
-                                    </code>
-                                </li>
-                            </ul>
-                        </div>
+                                <List.Item>
+                                    Time range: <Code>{interval}</Code>
+                                </List.Item>
+                            </List>
+                        </Alert>
                     )}
 
                     {errorInfo.actionable && (
-                        <CardFooter className="flex gap-2 px-0 pb-0">
+                        <Group gap="xs" grow>
                             {errorInfo.showRetry && (
-                                <Button
-                                    onClick={handleRetry}
-                                    className="flex-1"
-                                >
-                                    Try Again
-                                </Button>
+                                <Button onClick={handleRetry}>Try Again</Button>
                             )}
-                            <Button
-                                variant="outline"
-                                onClick={handleGoHome}
-                                className="flex-1"
-                            >
+                            <Button variant="default" onClick={handleGoHome}>
                                 Back to Dashboard
                             </Button>
-                        </CardFooter>
+                        </Group>
                     )}
-                </CardContent>
+                </Stack>
             </Card>
-        </div>
+        </Group>
     );
 }

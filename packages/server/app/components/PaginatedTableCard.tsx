@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import TableCard from "~/components/TableCard";
+import { Box, Card, Group, LoadingOverlay, Stack, Text } from "@mantine/core";
 
-import { Card } from "./ui/card";
+import TableCard from "~/components/TableCard";
 import PaginationButtons from "./PaginationButtons";
 import { SearchFilters } from "~/lib/types";
 import { useTimeframeParams } from "~/lib/timeframe-context";
@@ -16,6 +16,23 @@ interface PaginatedTableCardProps {
     onClick?: (key: string) => void;
     timezone?: string;
     labelFormatter?: (label: string) => string;
+    valueFormatter?: (raw: string) => string;
+    /** Title shown above the table. */
+    title?: string;
+    /** Controls rendered in the card header, e.g. the Events aggregation switcher. */
+    headerAction?: React.ReactNode;
+    /**
+     * Extra loader params beyond site/interval/timezone/filters/page. Kept separate
+     * from `filters` on purpose: `filters` is the dashboard's shared cross-card
+     * filter state, and a card-local view setting does not belong in it.
+     */
+    extraParams?: Record<string, string>;
+    /**
+     * Shown instead of the table when there are no rows. Without it an empty result
+     * renders as an empty card, which reads as a broken card rather than as "there
+     * is nothing here" -- and those need different reactions from the reader.
+     */
+    emptyMessage?: React.ReactNode;
 }
 
 const PaginatedTableCard = ({
@@ -28,6 +45,11 @@ const PaginatedTableCard = ({
     onClick,
     timezone,
     labelFormatter,
+    valueFormatter,
+    title,
+    headerAction,
+    extraParams,
+    emptyMessage,
 }: PaginatedTableCardProps) => {
     const countsByProperty = dataFetcher.data?.countsByProperty || [];
     const [page, setPage] = useState(1);
@@ -35,6 +57,7 @@ const PaginatedTableCard = ({
     const timeframeParams = useTimeframeParams();
     // serialized so an unmemoized provider value cannot cause a refetch loop
     const timeframeKey = JSON.stringify(timeframeParams);
+    const extraParamsKey = JSON.stringify(extraParams ?? {});
 
     useEffect(() => {
         const params = {
@@ -43,6 +66,7 @@ const PaginatedTableCard = ({
             timezone,
             ...timeframeParams,
             ...filters,
+            ...extraParams,
             page,
         };
 
@@ -52,30 +76,80 @@ const PaginatedTableCard = ({
         });
         // NOTE: dataFetcher is intentionally omitted from the useEffect dependency array
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [loaderUrl, siteId, interval, filters, timezone, page, timeframeKey]); //
+    }, [
+        loaderUrl,
+        siteId,
+        interval,
+        filters,
+        timezone,
+        page,
+        timeframeKey,
+        // Serialized for the same reason as timeframeKey: an object literal from the
+        // parent is a new identity every render and would refetch in a loop.
+        extraParamsKey,
+    ]);
 
     function handlePagination(page: number) {
         setPage(page);
     }
 
     const hasMore = countsByProperty.length === 10;
+    const loading = dataFetcher.state === "loading";
+    const isEmpty = countsByProperty.length === 0;
+
     return (
-        <Card className={dataFetcher.state === "loading" ? "opacity-60" : ""}>
-            {countsByProperty ? (
-                <div className="grid grid-rows-[auto,40px] h-full">
-                    <TableCard
-                        countByProperty={countsByProperty}
-                        columnHeaders={columnHeaders}
-                        onClick={onClick}
-                        labelFormatter={labelFormatter}
-                    />
-                    <PaginationButtons
-                        page={page}
-                        hasMore={hasMore}
-                        handlePagination={handlePagination}
-                    />
-                </div>
-            ) : null}
+        <Card p={0} h="100%" pos="relative">
+            {/* An overlay rather than dimming the whole card to 60% opacity: the
+                previous approach faded the numbers themselves, so a stale value
+                looked like a low-confidence value. Here the numbers stay crisp and
+                a neutral scrim says "fetching". */}
+            <LoadingOverlay
+                visible={loading}
+                zIndex={2}
+                overlayProps={{ blur: 0, backgroundOpacity: 0.35 }}
+                loaderProps={{ size: "sm", type: "dots" }}
+            />
+
+            {(title || headerAction) && (
+                <Stack gap={6} px="sm" pt="sm" pb={4}>
+                    {title && (
+                        <Group justify="space-between" wrap="nowrap">
+                            <Text fw={600} size="sm">
+                                {title}
+                            </Text>
+                        </Group>
+                    )}
+                    {headerAction}
+                </Stack>
+            )}
+
+            {isEmpty && emptyMessage ? (
+                // Rendered in place of the table, not under it: an empty table with
+                // headers still looks like data that failed to load.
+                <Box px="sm" py="xl">
+                    <Text size="sm" c="dimmed">
+                        {emptyMessage}
+                    </Text>
+                </Box>
+            ) : (
+                <TableCard
+                    countByProperty={countsByProperty}
+                    columnHeaders={columnHeaders}
+                    onClick={onClick}
+                    labelFormatter={labelFormatter}
+                    valueFormatter={valueFormatter}
+                />
+            )}
+
+            {/* Hidden entirely when there is only one page, so a card with three
+                rows does not carry two permanently-dead arrows. */}
+            {(page > 1 || hasMore) && (
+                <PaginationButtons
+                    page={page}
+                    hasMore={hasMore}
+                    handlePagination={handlePagination}
+                />
+            )}
         </Card>
     );
 };

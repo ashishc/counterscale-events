@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, cleanup } from "@testing-library/react";
+import { render, screen, cleanup } from "~/lib/test-utils";
 import { describe, test, expect, vi, afterEach } from "vitest";
 import "vitest-dom/extend-expect";
 

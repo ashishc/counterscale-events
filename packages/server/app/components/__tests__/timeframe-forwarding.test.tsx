@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, test, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, cleanup } from "@testing-library/react";
+import { render, cleanup } from "~/lib/test-utils";
 import * as RemixReact from "react-router";
 
 import PaginatedTableCard from "../PaginatedTableCard";

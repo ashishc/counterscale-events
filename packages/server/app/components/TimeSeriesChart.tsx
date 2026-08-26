@@ -11,7 +11,7 @@ import {
 
 import { useMemo } from "react";
 
-import { Card } from "./ui/card";
+import { Box, Group, Paper, Stack, Text } from "@mantine/core";
 import { useTheme } from "./ThemeToggle";
 import { CHART_COLORS } from "~/lib/theme";
 
@@ -44,12 +44,22 @@ interface TimeSeriesChartProps {
  * they sit in normal card padding. Previously the bleed lived on the card's
  * wrapper, which dragged these text rows outside the card and clipped them.
  */
-const HEADER_INSET = "px-2";
-
-/** Negative margins that let the plot reach the card edges. */
-const PLOT_BLEED = "-mx-10 -mb-4 sm:-mx-6 sm:-mb-2";
+/**
+ * Lets the plot reach the card edges without dragging the header text with it.
+ * Applied to the plot wrapper only -- when this lived on the card wrapper it pulled
+ * the legend and caption outside the card and clipped them.
+ */
+const PLOT_BLEED = {
+    marginInline: "calc(-1 * var(--mantine-spacing-md))",
+};
 
 const TWO_DIGIT = (n: number) => String(n).padStart(2, "0");
+
+/** Axis labels: "12K" rather than "12000", so nothing is clipped. */
+const COMPACT_NUMBER = Intl.NumberFormat("en", {
+    notation: "compact",
+    maximumFractionDigits: 1,
+});
 
 /** Formats an instant as `DD MM YYYY HH:MM` in local time. */
 export function formatWindowStamp(date: Date): string {
@@ -90,14 +100,17 @@ function TooltipRow({
     children: React.ReactNode;
 }) {
     return (
-        <div className="flex items-center gap-2">
-            <span
+        <Group gap={8} wrap="nowrap">
+            <Box
                 aria-hidden="true"
-                className="inline-block w-2.5 h-2.5 rounded-sm shrink-0"
-                style={{ backgroundColor: color }}
+                w={10}
+                h={10}
+                style={{ backgroundColor: color, borderRadius: 3, flexShrink: 0 }}
             />
-            <span className="tabular-nums">{children}</span>
-        </div>
+            <Text size="sm" ff="monospace">
+                {children}
+            </Text>
+        </Group>
     );
 }
 
@@ -115,8 +128,10 @@ function CustomTooltip(props: any) {
     });
     if (active && payload && payload.length) {
         return (
-            <Card className="p-2 shadow-lg leading-normal bg-card">
-                <div className="font-semibold mb-1">{formattedDate}</div>
+            <Paper p="xs" shadow="md" withBorder>
+                <Text size="xs" c="dimmed" fw={600} mb={6}>
+                    {formattedDate}
+                </Text>
                 {eventName ? (
                     <TooltipRow color={colors.views}>
                         {`${payload[0].value} ${eventName}`}
@@ -134,7 +149,7 @@ function CustomTooltip(props: any) {
                         </TooltipRow>
                     </>
                 )}
-            </Card>
+            </Paper>
         );
     } else {
         return null;
@@ -159,20 +174,21 @@ function ChartLegend({
     ];
 
     return (
-        <ul
-            className={`flex flex-wrap gap-x-4 gap-y-1 justify-end text-sm text-muted-foreground ${HEADER_INSET}`}
-        >
+        <Group gap="md" justify="flex-end" component="ul" style={{ listStyle: "none", margin: 0, padding: 0 }}>
             {items.map((item) => (
-                <li key={item.label} className="flex items-center gap-1.5">
-                    <span
+                <Group gap={6} key={item.label} component="li" wrap="nowrap">
+                    <Box
                         aria-hidden="true"
-                        className="inline-block w-2.5 h-2.5 rounded-sm"
-                        style={{ backgroundColor: item.color }}
+                        w={10}
+                        h={10}
+                        style={{ backgroundColor: item.color, borderRadius: 3 }}
                     />
-                    {item.label}
-                </li>
+                    <Text size="xs" c="dimmed">
+                        {item.label}
+                    </Text>
+                </Group>
             ))}
-        </ul>
+        </Group>
     );
 }
 
@@ -261,34 +277,39 @@ export default function TimeSeriesChart({
 
 
     return (
-        <div className="flex flex-col h-full">
+        <Stack gap="xs" h="100%">
             {/* One series needs no legend box -- the caption names it. */}
             {eventName ? (
-                <div className={`text-sm text-muted-foreground truncate ${HEADER_INSET}`}>
-                    <span
+                <Group gap={6} wrap="nowrap">
+                    <Box
                         aria-hidden="true"
-                        className="inline-block w-2.5 h-2.5 rounded-sm mr-1.5 align-[-1px]"
-                        style={{ backgroundColor: colors.views }}
+                        w={10}
+                        h={10}
+                        style={{ backgroundColor: colors.views, borderRadius: 3 }}
                     />
-                    <span className="font-medium text-foreground">
-                        {eventName}
-                    </span>{" "}
-                    {bucketCaption ?? ""}
-                </div>
+                    <Text size="xs" c="dimmed" truncate>
+                        <Text span size="xs" fw={600} c="var(--mantine-color-text)">
+                            {eventName}
+                        </Text>{" "}
+                        {bucketCaption ?? ""}
+                    </Text>
+                </Group>
             ) : (
                 <ChartLegend colors={colors} />
             )}
-            <div className={`flex-1 min-h-0 ${PLOT_BLEED}`}>
+            <Box style={{ flex: 1, minHeight: 0, ...PLOT_BLEED }}>
         <ResponsiveContainer width="100%" height="100%" minWidth={100}>
             <ComposedChart
                 width={500}
                 height={400}
                 data={data}
                 margin={{
-                    top: 10,
-                    right: 30,
+                    top: 8,
+                    right: 16,
                     left: 0,
-                    bottom: 0,
+                    // Room for the x tick labels. At 0 they were clipped by the
+                    // plot area's own edge, cutting the day names in half.
+                    bottom: 8,
                 }}
             >
                 {/* recessive hairline grid: visible enough to read values against,
@@ -317,7 +338,18 @@ export default function TimeSeriesChart({
                     tickMargin={5}
                     ticks={yAxisCountTicks}
                     stroke={colors.grid}
-                    tick={{ fill: colors.axis, fontSize: 14 }}
+                    tick={{ fill: colors.axis, fontSize: 12 }}
+                    /**
+                     * Compact labels in a reserved gutter.
+                     *
+                     * Recharts sizes the axis to a default 60px and CLIPS anything
+                     * wider, dropping leading digits -- so a 12000 tick rendered as
+                     * "2000" and the axis read as non-monotonic (5000, 2000, 9000...).
+                     * That is worse than unreadable: it looks like real data.
+                     * Compact notation keeps every label short enough to fit.
+                     */
+                    width={48}
+                    tickFormatter={COMPACT_NUMBER.format}
                 />
                 {/* the bounce-rate axis is a second y-scale, so it only exists
                     when the bounce series is actually plotted */}
@@ -372,7 +404,7 @@ export default function TimeSeriesChart({
                 )}
             </ComposedChart>
         </ResponsiveContainer>
-            </div>
-        </div>
+            </Box>
+        </Stack>
     );
 }

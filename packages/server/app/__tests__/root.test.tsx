@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeAll, afterEach, describe, expect, test, vitest, vi } from "vitest";
 import "vitest-dom/extend-expect";
-import { render, waitFor, screen, cleanup } from "@testing-library/react";
+import { render, waitFor, screen, cleanup } from "~/lib/test-utils";
 import { createRoutesStub } from "react-router";
 
 import Root, { Layout } from "../root";

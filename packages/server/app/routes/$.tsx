@@ -1,5 +1,5 @@
 import { Link, data } from "react-router";
-import { Button } from "~/components/ui/button";
+import { Button, Stack, Text, Title } from "@mantine/core";
 
 // The $ filename is a special convention in React Router for catch-all routes
 export const path = "*";
@@ -19,12 +19,16 @@ export function loader() {
 
 export default function NotFound() {
   return (
-    <div className="flex flex-col items-center justify-center min-h-[60vh]">
-      <h1 className="text-6xl font-bold text-foreground mb-4">404</h1>
-      <h2 className="text-xl font-medium text-muted-foreground mb-8">Oops! Page Not Found</h2>
-      <Button asChild variant="default" size="lg">
-        <Link to="/">Return Home</Link>
+    <Stack align="center" justify="center" gap="md" mih="60vh">
+      <Title order={1} style={{ fontSize: "4rem", lineHeight: 1 }}>
+        404
+      </Title>
+      <Text c="dimmed" size="lg">
+        Oops! Page not found.
+      </Text>
+      <Button component={Link} to="/" size="md">
+        Return home
       </Button>
-    </div>
+    </Stack>
   );
-} 
+}

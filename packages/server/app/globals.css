@@ -1,119 +1,242 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+/**
+ * Global styles.
+ *
+ * Almost everything is Mantine's own CSS now; this file only does the three things
+ * the theme object cannot express.
+ */
 
-@layer base {
-    :root {
-        color-scheme: light;
-
-        --background: 42 69% 85%;
-        --foreground: 164 14% 21%;
-
-        --card: 42 69% 88%;
-        --card-foreground: 222.2 84% 4.9%;
-
-        --popover: 0 0% 100%;
-        --popover-foreground: 222.2 84% 4.9%;
-
-        --primary: 15 94% 61%;
-        --primary-foreground: 210 40% 98%;
-
-        --secondary: 210 40% 96.1%;
-        --secondary-foreground: 222.2 47.4% 11.2%;
-
-        --muted: 210 40% 96.1%;
-        --muted-foreground: 215.4 16.3% 46.9%;
-
-        --accent: 210 40% 96.1%;
-        --accent-foreground: 222.2 47.4% 11.2%;
-
-        --destructive: 0 84.2% 60.2%;
-        --destructive-foreground: 210 40% 98%;
-
-        --border: 15 90% 60%;
-        --barchart: 32.89 89.4% 70.39%;
-
-        --palette-darkgrey: 167.14, 14%, 39.22%;
-        --input: 15 90% 60%;
-        --ring: 222.2 84% 4.9%;
-
-        --radius: 0.5rem;
-    }
-
-    /**
-     * Dark mode is SELECTED for a warm near-black surface, not derived by
-     * inverting the light theme. The previous values here were the stock shadcn
-     * slate defaults, which (a) discarded Analite's warm cream/orange
-     * identity for a cold navy, (b) set --card identical to --background so
-     * cards had no surface separation from the page, and (c) omitted --barchart
-     * and --palette-darkgrey entirely, so table row bars fell back to the light
-     * theme's pale orange against near-black.
-     *
-     * The chart surface here is --card (33 12% 12% = #221f1b); the chart series
-     * colors in app/lib/theme.ts were validated against exactly that value.
-     */
-    .dark {
-        color-scheme: dark;
-
-        --background: 33 12% 8%;
-        --foreground: 40 25% 92%;
-
-        --card: 33 12% 12%;
-        --card-foreground: 40 25% 92%;
-
-        --popover: 33 12% 12%;
-        --popover-foreground: 40 25% 92%;
-
-        /* brand orange, stepped for the dark surface */
-        --primary: 15 88% 62%;
-        --primary-foreground: 20 25% 10%;
-
-        --secondary: 33 10% 18%;
-        --secondary-foreground: 40 25% 92%;
-
-        --muted: 33 10% 18%;
-        --muted-foreground: 38 12% 68%;
-
-        --accent: 33 10% 22%;
-        --accent-foreground: 40 25% 92%;
-
-        --destructive: 0 62% 45%;
-        --destructive-foreground: 40 25% 96%;
-
-        --border: 22 12% 26%;
-        --input: 22 12% 26%;
-        --ring: 15 88% 62%;
-
-        /* table row bar fill -- muted so it reads as a background, not a mark */
-        --barchart: 24 55% 28%;
-
-        /* teal accent, lightened to stay legible on the dark surface */
-        --palette-darkgrey: 165 18% 62%;
-    }
+/**
+ * 1. PAGE vs CARD SURFACE.
+ *
+ * Mantine paints both the page body and Paper/Card from --mantine-color-body, so
+ * out of the box cards are invisible against the page -- exactly the bug the old
+ * theme had, where --card equalled --background. Separating them is what makes a
+ * card read as a raised region rather than as a rectangle of border.
+ *
+ * The card values are load-bearing: #ffffff and #14171d are the surfaces the chart
+ * palette in app/lib/theme.ts is validated against. Change them and you must re-run
+ * scripts/validate-palette.mjs for both modes.
+ */
+:root[data-mantine-color-scheme="light"] {
+    --mantine-color-body: #f7f8fa;
+    --analite-surface: #ffffff;
+    --analite-border: #e4e7ec;
 }
 
-@layer base {
-    * {
-        @apply border-border;
-    }
-
-    body {
-        @apply bg-background text-foreground;
-    }
+:root[data-mantine-color-scheme="dark"] {
+    --mantine-color-body: #0b0d12;
+    --analite-surface: #14171d;
+    --analite-border: #262c38;
 }
 
-@layer components {
-    /**
-     * The GitHub mark ships as a black SVG. Light mode tints it to the brand's
-     * dark teal; dark mode needs the opposite direction. Previously this was an
-     * inline style attribute on the <img>, which no theme could override.
-     */
-    .gh-logo {
-        filter: invert(21%) sepia(27%) saturate(271%) hue-rotate(113deg)
-            brightness(97%) contrast(97%);
-    }
+.mantine-Paper-root,
+.mantine-Card-root {
+    background-color: var(--analite-surface);
+}
 
-    .dark .gh-logo {
-        filter: invert(85%) sepia(6%) saturate(220%) brightness(95%);
-    }
+/* A hairline that is actually hairline. Mantine's default border colour is a step
+   of the neutral ramp chosen for inputs, which at card scale reads as a drawn box. */
+.mantine-Paper-root[data-with-border],
+.mantine-Card-root[data-with-border] {
+    border-color: var(--analite-border);
+}
+
+/**
+ * 2. TABULAR FIGURES.
+ *
+ * Every number in the app is set in the monospace stack, but proportional digits
+ * would still shift as values change on refetch. font-variant-numeric pins the
+ * advance width so a column of figures stays a column.
+ */
+[style*="monospace"],
+.mantine-Text-root[data-ff="monospace"] {
+    font-variant-numeric: tabular-nums;
+}
+
+/**
+ * 3. THE GITHUB MARK.
+ *
+ * Ships as a black SVG, so each scheme needs its own filter. Keyed off Mantine's
+ * attribute rather than a `.dark` class -- Mantine owns the colour scheme and
+ * writes data-mantine-color-scheme to <html>, so a `.dark` selector would never
+ * match and the mark would be invisible on the dark surface.
+ */
+.gh-logo {
+    filter: invert(45%) sepia(8%) saturate(500%) hue-rotate(185deg)
+        brightness(95%);
+    transition: filter 120ms ease;
+}
+
+.gh-logo:hover {
+    filter: invert(20%) sepia(15%) saturate(900%) hue-rotate(210deg)
+        brightness(90%);
+}
+
+:root[data-mantine-color-scheme="dark"] .gh-logo {
+    filter: invert(72%) sepia(10%) saturate(300%) hue-rotate(185deg)
+        brightness(95%);
+}
+
+:root[data-mantine-color-scheme="dark"] .gh-logo:hover {
+    filter: invert(90%) sepia(5%) saturate(200%) brightness(105%);
+}
+
+
+/* ============================================================================
+ * Component styles.
+ *
+ * These live here, in a stylesheet served as a real <link>, rather than in
+ * *.module.css files. CSS modules are part of the JS module graph, so in dev they
+ * are injected by script -- and React Router drops its inlined critical CSS on
+ * hydration, which left these components rendering completely unstyled while
+ * Mantine's own (link-served) CSS applied normally. Distinctive `an-` prefixes
+ * give us the scoping that modules would have.
+ * ========================================================================= */
+/**
+ * Breakdown table styling.
+ *
+ * The share bar is the interesting part. It used to be a saturated fill painted
+ * behind the label, which made the label the second most legible thing in its own
+ * row. Here it is a low-opacity tint of the accent, drawn in the cell's background
+ * layer, with the text stacked above it. It reads as "how big a share this is"
+ * peripherally and never competes with the value it is annotating.
+ */
+
+.an-table {
+    /* the bar is absolutely positioned against each label cell */
+    table-layout: fixed;
+    width: 100%;
+}
+
+.an-table tbody tr td {
+    border-top: 1px solid light-dark(var(--mantine-color-slate-1), var(--mantine-color-dark-6));
+}
+
+.an-label-cell {
+    position: relative;
+    overflow: hidden;
+    /* room for the bar to reach the cell edges */
+    padding-inline: var(--mantine-spacing-sm);
+}
+
+.an-bar {
+    position: absolute;
+    inset-block: 2px;
+    inset-inline-start: 0;
+    border-radius: 4px;
+    background: light-dark(
+        var(--mantine-color-indigo-1),
+        color-mix(in srgb, var(--mantine-color-indigo-5) 22%, transparent)
+    );
+    /* a bar that animates on refetch reads as data changing rather than as
+       layout settling */
+    transition: width 220ms ease-out;
+    pointer-events: none;
+}
+
+.an-label-content {
+    position: relative;
+    min-width: 0;
+}
+
+.an-label-button {
+    font-size: var(--mantine-font-size-sm);
+    color: inherit;
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+}
+
+.an-label-button:hover {
+    text-decoration: underline;
+    text-decoration-color: var(--mantine-color-indigo-filled);
+    text-underline-offset: 2px;
+}
+
+.an-favicon {
+    flex-shrink: 0;
+    border-radius: 3px;
+    background: #fff;
+    padding: 1px;
+}
+
+/**
+ * Quick-range toolbar buttons.
+ *
+ * These are a set of mutually exclusive choices, so exactly one is always shown as
+ * selected -- including "Custom", which is selected whenever no preset matches.
+ * The unselected state is deliberately quiet: seven equally loud buttons above a
+ * chart draw the eye away from the data they control.
+ */
+
+.an-quick {
+    height: 30px;
+    padding-inline: 10px;
+    border-radius: var(--mantine-radius-md);
+    border: 1px solid transparent;
+    font-size: var(--mantine-font-size-sm);
+    color: var(--mantine-color-dimmed);
+    white-space: nowrap;
+    transition:
+        background-color 120ms ease,
+        color 120ms ease,
+        border-color 120ms ease;
+}
+
+.an-quick:hover {
+    background-color: light-dark(
+        var(--mantine-color-slate-1),
+        var(--mantine-color-dark-6)
+    );
+    color: var(--mantine-color-text);
+}
+
+.an-quick[data-active] {
+    border-color: var(--mantine-color-indigo-filled);
+    background-color: light-dark(
+        var(--mantine-color-indigo-0),
+        color-mix(in srgb, var(--mantine-color-indigo-5) 18%, transparent)
+    );
+    color: light-dark(
+        var(--mantine-color-indigo-7),
+        var(--mantine-color-indigo-2)
+    );
+    font-weight: 500;
+}
+
+.an-quick:focus-visible {
+    outline: 2px solid var(--mantine-color-indigo-filled);
+    outline-offset: 2px;
+}
+
+.an-presets {
+    max-height: 160px;
+    overflow-y: auto;
+}
+
+.an-preset {
+    height: 30px;
+    padding-inline: 8px;
+    border-radius: var(--mantine-radius-sm);
+    font-size: var(--mantine-font-size-xs);
+    color: var(--mantine-color-dimmed);
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.an-preset:hover {
+    background-color: light-dark(
+        var(--mantine-color-slate-1),
+        var(--mantine-color-dark-6)
+    );
+    color: var(--mantine-color-text);
+}
+
+.an-preset:focus-visible {
+    outline: 2px solid var(--mantine-color-indigo-filled);
+    outline-offset: -2px;
 }

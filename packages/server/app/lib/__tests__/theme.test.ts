@@ -2,15 +2,12 @@
 import { describe, expect, test, beforeEach, afterEach, vi } from "vitest";
 
 import {
-    applyTheme,
     CHART_COLORS,
+    COLOR_SCHEME_ATTR,
     COLOR_SCHEME_QUERY,
     darkModeMediaQuery,
-    getPreferredTheme,
-    getStoredTheme,
+    PERCENTILE_COLORS,
     readThemeFromDom,
-    setThemeClass,
-    THEME_INIT_SCRIPT,
     THEME_STORAGE_KEY,
 } from "../theme";
 
@@ -22,185 +19,67 @@ function stubMatchMedia(matches: boolean) {
         addEventListener: vi.fn(),
         removeEventListener: vi.fn(),
     };
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+
     (window as any).matchMedia = vi.fn().mockReturnValue(mql);
     return mql;
 }
 
-describe("theme preference", () => {
-    beforeEach(() => {
-        window.localStorage.clear();
-        document.documentElement.className = "";
-        document.documentElement.style.colorScheme = "";
-    });
-
+describe("darkModeMediaQuery", () => {
     afterEach(() => {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         delete (window as any).matchMedia;
         vi.restoreAllMocks();
     });
 
-    test("a stored preference wins over the OS setting", () => {
-        stubMatchMedia(true); // OS says dark
-        window.localStorage.setItem(THEME_STORAGE_KEY, "light");
-
-        expect(getPreferredTheme()).toBe("light");
-    });
-
-    test("falls back to the OS setting when nothing is stored", () => {
+    test("returns the query when matchMedia exists", () => {
         stubMatchMedia(true);
-        expect(getPreferredTheme()).toBe("dark");
-
-        stubMatchMedia(false);
-        expect(getPreferredTheme()).toBe("light");
+        expect(darkModeMediaQuery()?.matches).toBe(true);
     });
 
-    test("defaults to light when matchMedia is unavailable", () => {
-        // jsdom, and some embedded webviews, have no matchMedia
+    test("returns null when matchMedia is unavailable", () => {
+        // jsdom, and some embedded webviews, have no matchMedia. Callers must
+        // tolerate null rather than assuming a browser.
         expect(window.matchMedia).toBeUndefined();
         expect(darkModeMediaQuery()).toBeNull();
-        expect(getPreferredTheme()).toBe("light");
-    });
-
-    test("ignores a garbage stored value", () => {
-        stubMatchMedia(false);
-        window.localStorage.setItem(THEME_STORAGE_KEY, "chartreuse");
-
-        expect(getStoredTheme()).toBeNull();
-        expect(getPreferredTheme()).toBe("light");
-    });
-
-    test("survives localStorage throwing", () => {
-        stubMatchMedia(true);
-        vi.spyOn(window.localStorage, "getItem").mockImplementation(() => {
-            throw new Error("blocked");
-        });
-
-        // falls through to the OS setting rather than propagating
-        expect(getPreferredTheme()).toBe("dark");
-    });
-});
-
-describe("applyTheme", () => {
-    beforeEach(() => {
-        window.localStorage.clear();
-        document.documentElement.className = "";
-    });
-
-    test("adds the dark class, sets color-scheme, and persists", () => {
-        applyTheme("dark");
-
-        expect(document.documentElement.classList.contains("dark")).toBe(true);
-        expect(document.documentElement.style.colorScheme).toBe("dark");
-        expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
-    });
-
-    test("removes the dark class going back to light", () => {
-        applyTheme("dark");
-        applyTheme("light");
-
-        expect(document.documentElement.classList.contains("dark")).toBe(false);
-        expect(document.documentElement.style.colorScheme).toBe("light");
-        expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe("light");
-    });
-
-    test("still applies the theme when persistence fails", () => {
-        vi.spyOn(window.localStorage, "setItem").mockImplementation(() => {
-            throw new Error("quota");
-        });
-
-        expect(() => applyTheme("dark")).not.toThrow();
-        expect(document.documentElement.classList.contains("dark")).toBe(true);
-    });
-});
-
-describe("THEME_INIT_SCRIPT", () => {
-    beforeEach(() => {
-        window.localStorage.clear();
-        document.documentElement.className = "";
-        document.documentElement.style.colorScheme = "";
-    });
-
-    afterEach(() => {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        delete (window as any).matchMedia;
-    });
-
-    // This runs before paint and before hydration, so a throw here would leave
-    // the page unstyled -- it must be safe under every environment.
-    function runInitScript() {
-        // eslint-disable-next-line no-new-func
-        new Function(THEME_INIT_SCRIPT)();
-    }
-
-    test("applies dark from a stored preference", () => {
-        window.localStorage.setItem(THEME_STORAGE_KEY, "dark");
-        runInitScript();
-
-        expect(document.documentElement.classList.contains("dark")).toBe(true);
-        expect(document.documentElement.style.colorScheme).toBe("dark");
-    });
-
-    test("a stored light preference beats an OS dark setting", () => {
-        stubMatchMedia(true);
-        window.localStorage.setItem(THEME_STORAGE_KEY, "light");
-        runInitScript();
-
-        expect(document.documentElement.classList.contains("dark")).toBe(false);
-    });
-
-    test("uses the OS setting when nothing is stored", () => {
-        stubMatchMedia(true);
-        runInitScript();
-
-        expect(document.documentElement.classList.contains("dark")).toBe(true);
-    });
-
-    test("does not throw when matchMedia is missing", () => {
-        expect(window.matchMedia).toBeUndefined();
-        expect(() => runInitScript()).not.toThrow();
-        expect(document.documentElement.classList.contains("dark")).toBe(false);
     });
 });
 
 describe("readThemeFromDom", () => {
-    // Regression guard: chart colors must follow the class the CSS keys off, not
-    // a re-derived preference. Otherwise dark series colors can be drawn on the
-    // light surface, a pairing that was never validated for contrast/CVD.
+    // Regression guard: chart colors must follow the scheme actually rendered,
+    // not a re-derived preference. Otherwise dark series colors can be drawn on
+    // the light surface, a pairing that was never validated for contrast/CVD.
     beforeEach(() => {
-        document.documentElement.className = "";
+        document.documentElement.removeAttribute(COLOR_SCHEME_ATTR);
+        window.localStorage.clear();
     });
 
-    test("reports the class actually on <html>, not the stored preference", () => {
+    afterEach(() => {
+        delete (window as any).matchMedia;
+    });
+
+    test("reports the rendered scheme, not the stored preference", () => {
         stubMatchMedia(true); // OS dark
         window.localStorage.setItem(THEME_STORAGE_KEY, "dark"); // stored dark
-        document.documentElement.classList.remove("dark"); // but rendered light
+        document.documentElement.setAttribute(COLOR_SCHEME_ATTR, "light");
 
-        expect(getPreferredTheme()).toBe("dark");
         expect(readThemeFromDom()).toBe("light");
     });
 
-    test("tracks the class both ways", () => {
-        document.documentElement.classList.add("dark");
+    test("tracks the attribute both ways", () => {
+        document.documentElement.setAttribute(COLOR_SCHEME_ATTR, "dark");
         expect(readThemeFromDom()).toBe("dark");
 
-        document.documentElement.classList.remove("dark");
+        document.documentElement.setAttribute(COLOR_SCHEME_ATTR, "light");
         expect(readThemeFromDom()).toBe("light");
     });
-});
 
-describe("setThemeClass", () => {
-    beforeEach(() => {
-        window.localStorage.clear();
-        document.documentElement.className = "";
+    test("defaults to light when the attribute is absent", () => {
+        // server render, or before Mantine's ColorSchemeScript has run
+        expect(readThemeFromDom()).toBe("light");
     });
 
-    test("applies the class without persisting a choice", () => {
-        setThemeClass("dark");
-
-        expect(document.documentElement.classList.contains("dark")).toBe(true);
-        // must NOT record an explicit preference -- this is used to follow the OS
-        expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBeNull();
+    test("treats an unrecognised attribute value as light", () => {
+        document.documentElement.setAttribute(COLOR_SCHEME_ATTR, "chartreuse");
+        expect(readThemeFromDom()).toBe("light");
     });
 });
 
@@ -232,6 +111,74 @@ describe("CHART_COLORS", () => {
         // dark mode must be selected for its own surface, never a straight reuse
         for (const role of ["views", "visitors", "bounceRate"] as const) {
             expect(CHART_COLORS.light[role]).not.toBe(CHART_COLORS.dark[role]);
+        }
+    });
+});
+
+describe("PERCENTILE_COLORS", () => {
+    test("light and dark define the same roles", () => {
+        expect(Object.keys(PERCENTILE_COLORS.light).sort()).toEqual(
+            Object.keys(PERCENTILE_COLORS.dark).sort(),
+        );
+    });
+
+    test("every value is a hex color", () => {
+        for (const mode of ["light", "dark"] as const) {
+            for (const [role, value] of Object.entries(
+                PERCENTILE_COLORS[mode],
+            )) {
+                expect(value, `${mode}.${role}`).toMatch(/^#[0-9a-f]{6}$/);
+            }
+        }
+    });
+
+    test("p50/p90/p99 are distinct within each mode", () => {
+        for (const mode of ["light", "dark"] as const) {
+            const { p50, p90, p99 } = PERCENTILE_COLORS[mode];
+            expect(new Set([p50, p90, p99]).size).toBe(3);
+        }
+    });
+
+    /**
+     * The percentile ramp must stay MONOTONIC in lightness, because that is the
+     * only channel carrying the ordering -- it is what makes p50/p90/p99 readable
+     * in greyscale and under every colour-vision deficiency. A well-meaning tweak
+     * that makes p90 lighter than p50 destroys that without changing anything a
+     * screenshot would reveal.
+     */
+    test("the ramp is monotonic in lightness, deepening toward the tail", () => {
+        const luminance = (hex: string) => {
+            const [r, g, b] = [1, 3, 5].map(
+                (i) => parseInt(hex.slice(i, i + 2), 16) / 255,
+            );
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+
+        // light mode: p50 lightest -> p99 darkest
+        expect(luminance(PERCENTILE_COLORS.light.p50)).toBeGreaterThan(
+            luminance(PERCENTILE_COLORS.light.p90),
+        );
+        expect(luminance(PERCENTILE_COLORS.light.p90)).toBeGreaterThan(
+            luminance(PERCENTILE_COLORS.light.p99),
+        );
+
+        // dark mode inverts: on a near-black surface "deeper" reads as brighter
+        expect(luminance(PERCENTILE_COLORS.dark.p50)).toBeLessThan(
+            luminance(PERCENTILE_COLORS.dark.p90),
+        );
+        expect(luminance(PERCENTILE_COLORS.dark.p90)).toBeLessThan(
+            luminance(PERCENTILE_COLORS.dark.p99),
+        );
+    });
+
+    /**
+     * `avg` is a mean, not a quantile, and may legitimately fall outside the
+     * p50-p99 band. It must not be mistakable for a member of the ramp.
+     */
+    test("avg is a different hue from the percentile ramp", () => {
+        for (const mode of ["light", "dark"] as const) {
+            const { p50, p90, p99, avg } = PERCENTILE_COLORS[mode];
+            expect([p50, p90, p99]).not.toContain(avg);
         }
     });
 });

@@ -1,15 +1,9 @@
-import { type ClassValue, clsx } from "clsx";
-import { twMerge } from "tailwind-merge";
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
 import timezone from "dayjs/plugin/timezone";
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
-
-export function cn(...inputs: ClassValue[]) {
-    return twMerge(clsx(inputs));
-}
 
 export function paramsFromUrl(url: string) {
     const searchParams = new URL(url).searchParams;
@@ -33,6 +27,8 @@ interface SearchFilters {
     utmTerm?: string;
     utmContent?: string;
     eventName?: string;
+    /** which app reported the hit: web | android | macos | extension */
+    platform?: string;
 }
 
 export function getFiltersFromSearchParams(searchParams: URLSearchParams) {
@@ -73,6 +69,9 @@ export function getFiltersFromSearchParams(searchParams: URLSearchParams) {
     }
     if (searchParams.has("eventName")) {
         filters.eventName = searchParams.get("eventName") || "";
+    }
+    if (searchParams.has("platform")) {
+        filters.platform = searchParams.get("platform") || "";
     }
 
     return filters;

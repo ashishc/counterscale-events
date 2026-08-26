@@ -1,5 +1,13 @@
 export type Theme = "light" | "dark";
 
+/**
+ * localStorage key for the colour-scheme preference.
+ *
+ * Handed to Mantine's localStorageColorSchemeManager in root.tsx rather than
+ * letting Mantine use its default ("mantine-color-scheme-value"), so that anyone
+ * who already chose a theme keeps it across this migration instead of being
+ * silently reset to "follow the OS".
+ */
 export const THEME_STORAGE_KEY = "analite-theme";
 
 /**
@@ -7,43 +15,87 @@ export const THEME_STORAGE_KEY = "analite-theme";
  *
  * These live in TS rather than as CSS custom properties because Recharts sets
  * fill/stroke as SVG presentation attributes, and `var()` is not resolved in a
- * presentation attribute -- so `fill="hsl(var(--chart-1))"` silently renders
- * nothing. Keeping one source of truth here also keeps the tooltip swatches and
- * the marks from drifting apart.
+ * presentation attribute -- so `fill="var(--mantine-color-brand-6)"` silently
+ * renders nothing. Keeping one source of truth here also keeps the tooltip
+ * swatches and the marks from drifting apart.
  *
- * Both modes were validated with the data-viz palette validator against the
- * surface each one actually renders on (--card): #f6e9cb light, #221f1b dark.
- * All six checks pass in both modes -- lightness band, chroma floor, CVD
- * separation, normal-vision floor, and >= 3:1 contrast vs surface.
+ * Validated against the CARD surface each mode renders on -- #ffffff light,
+ * #14171d dark -- with scripts/validate-palette.mjs. Every colour clears 3:1
+ * contrast against its surface, and every pair clears dE 10 in normal vision and
+ * dE 8 under simulated protanopia, deuteranopia and tritanopia:
  *
- *   light: worst all-pairs CVD dE 8.3 (protan), normal-vision dE 24.7
- *   dark:  worst all-pairs CVD dE 9.5 (deutan), normal-vision dE 25.0
+ *   light: normal-vision worst pair dE 26.9, worst CVD pair dE 14.0
+ *   dark:  normal-vision worst pair dE 26.6, worst CVD pair dE 14.8
  *
- * Do not hand-edit a hex here. Re-run the validator for both modes and only
- * adopt a set that passes:
- *   node scripts/validate_palette.js "<hexes>" --mode light --surface "#f6e9cb" --pairs all
+ * Do not hand-edit a hex here. Re-run the validator for BOTH surfaces and only
+ * adopt a set that exits 0:
+ *
+ *   node scripts/validate-palette.mjs --surface "#ffffff" "#4f46e5" "#0d9488" "#b45309"
+ *   node scripts/validate-palette.mjs --surface "#14171d" "#818cf8" "#2dd4bf" "#fbbf24" 
  */
 export const CHART_COLORS: Record<
     Theme,
-    { views: string; visitors: string; bounceRate: string; grid: string; axis: string }
+    {
+        views: string;
+        visitors: string;
+        bounceRate: string;
+        grid: string;
+        axis: string;
+    }
 > = {
     light: {
-        views: "#c2491a",
-        visitors: "#0f7d55",
-        bounceRate: "#4a3aa7",
-        grid: "#dccfae",
-        axis: "#7a6f57",
+        views: "#4f46e5", // indigo
+        visitors: "#0d9488", // teal
+        bounceRate: "#b45309", // amber
+        grid: "#e5e7eb",
+        axis: "#6b7280",
     },
     dark: {
-        views: "#e06430",
-        visitors: "#1ea87a",
-        bounceRate: "#8578e0",
-        grid: "#332e28",
-        axis: "#9a9086",
+        views: "#818cf8",
+        visitors: "#2dd4bf",
+        bounceRate: "#fbbf24",
+        grid: "#232833",
+        axis: "#8b93a7",
+    },
+};
+
+/**
+ * Percentile series colors, for charts that plot p50/p90/p99 together.
+ *
+ * Deliberately a lightness ramp of ONE hue rather than three distinct hues: these
+ * are three points on the same distribution, and giving them unrelated colours
+ * would imply three unrelated measurements. Ordering is monotonic (p50 lightest,
+ * p99 darkest/most saturated) so the visual weight matches "further into the
+ * tail", and it survives greyscale printing and every CVD type -- separation here
+ * rests on lightness, which no colour-vision deficiency affects.
+ *
+ * `avg` is intentionally a different hue: it is a mean, not a quantile, and it can
+ * legitimately sit outside the p50-p99 band.
+ */
+export const PERCENTILE_COLORS: Record<
+    Theme,
+    { p50: string; p90: string; p99: string; avg: string; sum: string }
+> = {
+    light: {
+        p50: "#6366f1",
+        p90: "#4338ca",
+        p99: "#1e1b4b",
+        avg: "#b45309",
+        sum: "#0d9488",
+    },
+    dark: {
+        p50: "#6366f1",
+        p90: "#a5b4fc",
+        p99: "#e0e7ff",
+        avg: "#fbbf24",
+        sum: "#2dd4bf",
     },
 };
 
 export const COLOR_SCHEME_QUERY = "(prefers-color-scheme: dark)";
+
+/** The attribute Mantine writes the resolved colour scheme to, on <html>. */
+export const COLOR_SCHEME_ATTR = "data-mantine-color-scheme";
 
 /**
  * Returns the OS dark-mode media query, or null where it is unavailable.
@@ -56,61 +108,23 @@ export function darkModeMediaQuery(): MediaQueryList | null {
     return window.matchMedia(COLOR_SCHEME_QUERY);
 }
 
-/** Reads the stored preference, or null if the user has not chosen one. */
-export function getStoredTheme(): Theme | null {
-    try {
-        const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
-        if (stored === "light" || stored === "dark") return stored;
-    } catch {
-        // localStorage can throw in private mode / when storage is blocked
-    }
-    return null;
-}
-
-/** Reads the persisted preference, falling back to the OS setting. */
-export function getPreferredTheme(): Theme {
-    if (typeof window === "undefined") return "light";
-
-    const stored = getStoredTheme();
-    if (stored) return stored;
-
-    return darkModeMediaQuery()?.matches ? "dark" : "light";
-}
-
 /**
- * The class on <html> is the single source of truth for the active theme: it is
- * what the CSS variables key off, so anything that needs to match the rendered
- * surface (e.g. chart colors) must read it rather than re-deriving the
- * preference. Re-deriving is how you end up drawing dark-mode series colors on
- * the light surface, against which they were never validated.
+ * The resolved scheme as actually rendered, read from the attribute Mantine sets
+ * on <html>.
+ *
+ * WHY READ THE DOM AT ALL, rather than the stored preference: the stored value can
+ * be "auto", and anything that must match the rendered surface (chart colours
+ * above all) needs the resolved answer. Re-deriving the preference is how you end
+ * up drawing dark-mode series colours on the light surface, a pairing that was
+ * never validated.
+ *
+ * React components should prefer Mantine's useComputedColorScheme() -- see
+ * useTheme() in components/ThemeToggle.tsx. This exists for non-React callers and
+ * for the initial read before hydration.
  */
 export function readThemeFromDom(): Theme {
     if (typeof document === "undefined") return "light";
-    return document.documentElement.classList.contains("dark")
+    return document.documentElement.getAttribute(COLOR_SCHEME_ATTR) === "dark"
         ? "dark"
         : "light";
 }
-
-/** Applies the theme to <html> without persisting it. */
-export function setThemeClass(theme: Theme) {
-    const root = document.documentElement;
-    root.classList.toggle("dark", theme === "dark");
-    root.style.colorScheme = theme;
-}
-
-/** Applies the theme to <html> and persists it as an explicit choice. */
-export function applyTheme(theme: Theme) {
-    setThemeClass(theme);
-
-    try {
-        window.localStorage.setItem(THEME_STORAGE_KEY, theme);
-    } catch {
-        // non-fatal: the theme still applies for this page view
-    }
-}
-
-/**
- * Runs before first paint to prevent a flash of the wrong theme. Inlined into
- * <head> in root.tsx, so it must be self-contained and dependency-free.
- */
-export const THEME_INIT_SCRIPT = `(function(){try{var s=localStorage.getItem("${THEME_STORAGE_KEY}");var m=window.matchMedia&&window.matchMedia("${COLOR_SCHEME_QUERY}");var d=s==="dark"||s==="light"?s==="dark":!!(m&&m.matches);var r=document.documentElement;if(d)r.classList.add("dark");r.style.colorScheme=d?"dark":"light";}catch(e){}})();`;

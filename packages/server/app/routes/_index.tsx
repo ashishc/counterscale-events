@@ -1,6 +1,13 @@
 import { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction, Form, useActionData, useLoaderData, useNavigation, redirect } from "react-router";
-import { Button } from "~/components/ui/button";
-import { Card } from "~/components/ui/card";
+import {
+    Alert,
+    Button,
+    Card,
+    PasswordInput,
+    Stack,
+    Text,
+    Title,
+} from "@mantine/core";
 import { getUser, login, isAuthEnabled } from "~/lib/auth";
 
 export const meta: MetaFunction = () => {
@@ -48,53 +55,65 @@ export default function Index() {
     const isSubmitting = ["submitting", "loading"].includes(navigation.state);
 
     return (
-        <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-8">
-            <Card className="w-full max-w-md p-8 text-center">
-                <div className="mb-6">
-                    <h1 className="text-2xl font-bold text-foreground mb-2">
-                        Welcome to Analite
-                    </h1>
-                    <p className="text-muted-foreground">
-                    {!authEnabled 
-                        ? "Access your analytics dashboard." 
-                        : user?.authenticated 
-                            ? "Continue to access your analytics dashboard." 
-                            : "Enter your password to access the dashboard"
-                    }
-                    </p>
-                </div>
-                
-                {/* When auth is disabled or user is already authenticated, show dashboard button */}
-                {(!authEnabled || user?.authenticated) ? (
-                    <Button asChild className="w-full">
-                        <a href="/dashboard">Go to Dashboard</a>
-                    </Button>
-                ) : (
-                    /* When auth is enabled and user is not authenticated, show login form */
-                    <Form method="post" className="space-y-4">
-                        <div>
-                            <label htmlFor="password" className="sr-only">
-                                Password
-                            </label>
-                            <input
-                                type="password"
-                                id="password"
-                                name="password"
-                                required
-                                disabled={isSubmitting}
-                                className="w-full px-3 py-2 bg-background text-foreground border-2 border-border rounded-md shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 disabled:cursor-not-allowed"
-                                placeholder="Enter your password"
-                            />
-                        </div>
-                        {actionData?.error && (
-                            <div className="text-red-600 text-sm">{actionData.error}</div>
-                        )}
-                        <Button type="submit" className="w-full" disabled={isSubmitting}>
-                            {isSubmitting ? "Signing In..." : "Sign In"}
+        <Stack align="center" justify="center" mih="60vh">
+            <Card maw={400} w="100%" p="xl">
+                <Stack gap="lg">
+                    <Stack gap={4} align="center" ta="center">
+                        <Title order={1} fz="h2">
+                            Welcome to Analite
+                        </Title>
+                        <Text c="dimmed" size="sm">
+                            {!authEnabled
+                                ? "Access your analytics dashboard."
+                                : user?.authenticated
+                                  ? "Continue to access your analytics dashboard."
+                                  : "Enter your password to access the dashboard."}
+                        </Text>
+                    </Stack>
+
+                    {!authEnabled || user?.authenticated ? (
+                        <Button component="a" href="/dashboard" fullWidth>
+                            Go to dashboard
                         </Button>
-                    </Form>
-                )}
+                    ) : (
+                        <Form method="post">
+                            <Stack gap="sm">
+                                {/* PasswordInput, so the value can be revealed --
+                                    a masked field with no reveal is the main cause
+                                    of "invalid password" on a correct password. */}
+                                <PasswordInput
+                                    id="password"
+                                    name="password"
+                                    label="Password"
+                                    placeholder="Enter your password"
+                                    required
+                                    disabled={isSubmitting}
+                                    error={actionData?.error ? true : undefined}
+                                />
+                                {actionData?.error && (
+                                    <Alert
+                                        role="alert"
+                                        color="red"
+                                        variant="light"
+                                        p="xs"
+                                    >
+                                        <Text size="sm">
+                                            {actionData.error}
+                                        </Text>
+                                    </Alert>
+                                )}
+                                <Button
+                                    type="submit"
+                                    fullWidth
+                                    loading={isSubmitting}
+                                >
+                                    {isSubmitting ? "Signing in..." : "Sign in"}
+                                </Button>
+                            </Stack>
+                        </Form>
+                    )}
+                </Stack>
             </Card>
-        </div>
+        </Stack>
     );
 }

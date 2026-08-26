@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { vi, test, describe, beforeEach, afterEach, expect } from "vitest";
-import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { render, screen, fireEvent, cleanup } from "~/lib/test-utils";
 import "vitest-dom/extend-expect";
 import { ErrorBoundary } from "../dashboard";
 
@@ -41,7 +41,14 @@ describe("Dashboard ErrorBoundary", () => {
         mockReload.mockClear();
         vi.clearAllMocks();
         if (originalLocation) {
-            global.window.location = originalLocation;
+            // Restored with defineProperty, mirroring how beforeEach replaces it.
+            // Plain assignment does not typecheck: since TypeScript 5.8's lib.dom,
+            // `window.location` is `string & Location` (so `location = "/url"` is
+            // legal), and a bare Location is not assignable to that intersection.
+            Object.defineProperty(global.window, "location", {
+                value: originalLocation,
+                writable: true,
+            });
         }
     });
 

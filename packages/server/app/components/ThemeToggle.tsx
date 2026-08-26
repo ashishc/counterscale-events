@@ -1,92 +1,81 @@
-import { useEffect, useState } from "react";
-import { Moon, Sun } from "lucide-react";
-
 import {
-    applyTheme,
-    darkModeMediaQuery,
-    getPreferredTheme,
-    getStoredTheme,
-    readThemeFromDom,
-    setThemeClass,
-    THEME_STORAGE_KEY,
-    type Theme,
-} from "~/lib/theme";
+    ActionIcon,
+    Menu,
+    useComputedColorScheme,
+    useMantineColorScheme,
+} from "@mantine/core";
+import { Monitor, Moon, Sun } from "lucide-react";
+
+import type { Theme } from "~/lib/theme";
 
 /**
- * Returns the active theme by MIRRORING the class on <html>, which is what the
- * CSS variables actually key off. Everything that changes the theme does so by
- * changing that class, and this hook observes it -- so a consumer can never
- * disagree with the rendered surface.
+ * The colour scheme as actually rendered ("auto" already resolved).
  *
- * Initial state is "light" rather than a DOM read, so the first client render
- * matches the server render and React reports no hydration mismatch. The inline
- * script in root.tsx has already set the class, so nothing visibly flashes --
- * only consumers of this hook (the chart) settle one frame later.
+ * Chart series colours are validated per surface, so anything drawing marks must
+ * ask this rather than reading the stored preference -- the stored value can be
+ * "auto", which is not a surface.
+ *
+ * `getInitialValueInEffect: true` is required: the server cannot know the client's
+ * OS preference, so the first client render must match the server's ("light") and
+ * settle in an effect. Without it React reports a hydration mismatch.
  */
 export function useTheme(): Theme {
-    const [theme, setTheme] = useState<Theme>("light");
-
-    useEffect(() => {
-        const root = document.documentElement;
-        const sync = () => setTheme(readThemeFromDom());
-
-        sync();
-
-        const observer = new MutationObserver(sync);
-        observer.observe(root, {
-            attributes: true,
-            attributeFilter: ["class"],
-        });
-
-        // follow the OS setting, but only while the user has no explicit choice.
-        // Only the class is updated; the observer above turns that into state.
-        const media = darkModeMediaQuery();
-        const onMediaChange = () => {
-            if (getStoredTheme()) return; // explicit choice wins over the OS
-            setThemeClass(media?.matches ? "dark" : "light");
-        };
-        media?.addEventListener("change", onMediaChange);
-
-        // keep other tabs in sync
-        const onStorage = (e: StorageEvent) => {
-            if (e.key === THEME_STORAGE_KEY) setThemeClass(getPreferredTheme());
-        };
-        window.addEventListener("storage", onStorage);
-
-        return () => {
-            observer.disconnect();
-            media?.removeEventListener("change", onMediaChange);
-            window.removeEventListener("storage", onStorage);
-        };
-    }, []);
-
-    return theme;
+    return useComputedColorScheme("light", { getInitialValueInEffect: true });
 }
 
+const OPTIONS = [
+    { value: "light", label: "Light", Icon: Sun },
+    { value: "dark", label: "Dark", Icon: Moon },
+    { value: "auto", label: "System", Icon: Monitor },
+] as const;
+
+/**
+ * Light / Dark / System, as three explicit choices rather than a two-way toggle.
+ *
+ * The old control flipped between light and dark, and "follow the OS" was an
+ * invisible fourth state you got only by never having touched it -- once you
+ * clicked, there was no way back to it. Showing the three options makes the
+ * current state legible and every state reachable.
+ */
 export default function ThemeToggle() {
-    const theme = useTheme();
-    const [mounted, setMounted] = useState(false);
+    const { colorScheme, setColorScheme } = useMantineColorScheme();
+    const computed = useTheme();
 
-    // the icon depends on client-only state, so render a stable placeholder
-    // until mounted to keep hydration clean
-    useEffect(() => setMounted(true), []);
-
-    const next: Theme = theme === "dark" ? "light" : "dark";
+    // The trigger shows what you are LOOKING AT, not what you picked: under
+    // "System" a monitor glyph tells you nothing about whether it is currently
+    // dark. The menu is where the chosen setting is disclosed.
+    const TriggerIcon = computed === "dark" ? Moon : Sun;
 
     return (
-        <button
-            type="button"
-            onClick={() => applyTheme(next)}
-            aria-label={`Switch to ${next} mode`}
-            title={`Switch to ${next} mode`}
-            className="ml-2 p-1 rounded-md text-foreground/80 hover:text-foreground hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-            {/* both icons are 20px so the button never reflows on toggle */}
-            {mounted && theme === "dark" ? (
-                <Sun size={20} aria-hidden="true" />
-            ) : (
-                <Moon size={20} aria-hidden="true" />
-            )}
-        </button>
+        <Menu shadow="md" width={160} position="bottom-end">
+            <Menu.Target>
+                <ActionIcon
+                    variant="subtle"
+                    color="gray"
+                    size="lg"
+                    aria-label="Colour scheme"
+                >
+                    <TriggerIcon size={18} aria-hidden="true" />
+                </ActionIcon>
+            </Menu.Target>
+
+            <Menu.Dropdown>
+                <Menu.Label>Colour scheme</Menu.Label>
+                {OPTIONS.map(({ value, label, Icon }) => (
+                    <Menu.Item
+                        key={value}
+                        leftSection={<Icon size={16} aria-hidden="true" />}
+                        onClick={() => setColorScheme(value)}
+                        // aria-checked rather than a tick glyph alone, so the
+                        // active option is announced and not only drawn
+                        role="menuitemradio"
+                        aria-checked={colorScheme === value}
+                        fw={colorScheme === value ? 600 : 400}
+                    >
+                        {label}
+                    </Menu.Item>
+                ))}
+            </Menu.Dropdown>
+        </Menu>
     );
 }

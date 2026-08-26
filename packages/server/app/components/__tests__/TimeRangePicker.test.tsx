@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, test, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, cleanup, fireEvent } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent } from "~/lib/test-utils";
 import "vitest-dom/extend-expect";
 
 import TimeRangePicker from "../TimeRangePicker";

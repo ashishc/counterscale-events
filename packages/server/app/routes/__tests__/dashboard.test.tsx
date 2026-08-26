@@ -14,7 +14,7 @@ import { requireAuth } from "~/lib/auth";
 import "vitest-dom/extend-expect";
 
 import { createRoutesStub } from "react-router";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "~/lib/test-utils";
 
 import Dashboard, { loader } from "../dashboard";
 import { AnalyticsEngineAPI } from "~/analytics/query";
@@ -273,6 +273,16 @@ describe("Dashboard route", () => {
                         },
                     },
                     {
+                        // Must be stubbed even though nothing below asserts on it:
+                        // PlatformCard fetches this route, and an unstubbed route
+                        // leaves the fetcher pending forever, so the whole dashboard
+                        // never settles and every waitFor in the test times out.
+                        path: "/resources/platform",
+                        loader: () => {
+                            return { countsByProperty: [] };
+                        },
+                    },
+                    {
                         path: "/resources/browserversion",
                         loader: () => {
                             return { countsByProperty: [] };
@@ -445,6 +455,16 @@ describe("Dashboard route", () => {
                                     ["Tablet", 60],
                                 ],
                             };
+                        },
+                    },
+                    {
+                        // Must be stubbed even though nothing below asserts on it:
+                        // PlatformCard fetches this route, and an unstubbed route
+                        // leaves the fetcher pending forever, so the whole dashboard
+                        // never settles and every waitFor in the test times out.
+                        path: "/resources/platform",
+                        loader: () => {
+                            return { countsByProperty: [] };
                         },
                     },
                     {

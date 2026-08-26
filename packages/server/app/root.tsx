@@ -10,11 +10,63 @@ import {
     ScrollRestoration,
     useLoaderData,
 } from "react-router";
+
+import {
+    Anchor,
+    AppShell,
+    Box,
+    Container,
+    Group,
+    MantineProvider,
+    Text,
+    localStorageColorSchemeManager,
+    ColorSchemeScript,
+    mantineHtmlProps,
+} from "@mantine/core";
+import { Notifications } from "@mantine/notifications";
+
+/**
+ * Mantine's stylesheets, imported as URLs and served through `links()` below rather
+ * than as JS side-effect imports.
+ *
+ * WHY NOT `import "@mantine/core/styles.css"`. That route makes the styles part of
+ * the JS module graph, so they are injected by script. React Router inlines critical
+ * CSS for the SSR pass and then drops it on hydration, expecting the bundle's
+ * injected styles to take over -- and if the bundle is slow, blocked or errors, the
+ * page ends up fully rendered and completely unstyled. Real <link> elements are
+ * fetched by the browser independently of JS, cannot be removed by hydration, and
+ * block paint so there is no flash of unstyled content.
+ */
+import mantineCoreStyles from "@mantine/core/styles.css?url";
+import mantineChartsStyles from "@mantine/charts/styles.css?url";
+import mantineDatesStyles from "@mantine/dates/styles.css?url";
+import mantineNotificationsStyles from "@mantine/notifications/styles.css?url";
+import mantineSpotlightStyles from "@mantine/spotlight/styles.css?url";
+
 import { getUser, isAuthEnabled } from "~/lib/auth";
-import { THEME_INIT_SCRIPT } from "~/lib/theme";
+import { THEME_STORAGE_KEY } from "~/lib/theme";
+import { mantineTheme } from "~/lib/mantine-theme";
 import ThemeToggle from "~/components/ThemeToggle";
 
-export const links: LinksFunction = () => [{ rel: "stylesheet", href: styles }];
+export const links: LinksFunction = () => [
+    // Order is load-bearing: Mantine first, ours last, so our overrides win on
+    // equal specificity rather than losing to whichever happened to load later.
+    { rel: "stylesheet", href: mantineCoreStyles },
+    { rel: "stylesheet", href: mantineChartsStyles },
+    { rel: "stylesheet", href: mantineDatesStyles },
+    { rel: "stylesheet", href: mantineNotificationsStyles },
+    { rel: "stylesheet", href: mantineSpotlightStyles },
+    { rel: "stylesheet", href: styles },
+];
+
+/**
+ * Reuses the pre-existing preference key instead of Mantine's default, so a user
+ * who already chose light or dark is not silently reset to "follow the OS" by this
+ * migration. See THEME_STORAGE_KEY.
+ */
+const colorSchemeManager = localStorageColorSchemeManager({
+    key: THEME_STORAGE_KEY,
+});
 
 /**
  * Generate GitHub information based on the version format
@@ -72,7 +124,9 @@ export const Layout = ({ children = [] }: { children: React.ReactNode }) => {
     };
 
     return (
-        <html lang="en">
+        // mantineHtmlProps sets the attributes ColorSchemeScript writes to, so the
+        // server-rendered <html> and the pre-paint script agree.
+        <html lang="en" {...mantineHtmlProps}>
             <head>
                 <meta charSet="utf-8" />
                 <meta
@@ -81,11 +135,11 @@ export const Layout = ({ children = [] }: { children: React.ReactNode }) => {
                 />
                 <meta name="robots" content="noindex" />
 
-                {/* Sets the theme class before first paint, so there is no flash
-                    of the wrong theme. Must stay in <head>, ahead of the CSS. */}
-                <script
-                    dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }}
-                />
+                {/* Applies the colour scheme before first paint, so there is no
+                    flash of the wrong theme. Must stay in <head>, ahead of the
+                    CSS. Replaces the hand-rolled THEME_INIT_SCRIPT; the key is
+                    passed so it reads the same storage entry as the provider. */}
+                <ColorSchemeScript localStorageKey={THEME_STORAGE_KEY} />
 
                 <meta property="og:url" content={data.url} />
                 <meta property="og:type" content="website" />
@@ -108,9 +162,14 @@ export const Layout = ({ children = [] }: { children: React.ReactNode }) => {
                 <Links />
             </head>
             <body>
-                <div className="container mx-auto pl-2 pr-2 sm:pl-8 sm:pr-8">
+                <MantineProvider
+                    theme={mantineTheme}
+                    colorSchemeManager={colorSchemeManager}
+                    defaultColorScheme="auto"
+                >
+                    <Notifications position="bottom-right" limit={3} />
                     {children}
-                </div>
+                </MantineProvider>
                 <ScrollRestoration />
                 <Scripts />
                 <script
@@ -132,63 +191,93 @@ export default function App() {
     const homeUrl = isAnaliteSubdomain ? "https://analite.dev" : "/";
 
     return (
-        <div className="mt-0 sm:mt-4">
-            <header className="border-b-2 mb-8 py-2">
-                <nav className="flex justify-between items-center">
-                    <div className="flex items-center">
-                        <a href={homeUrl} className="text-lg font-bold">
+        <AppShell header={{ height: 56 }} padding={0}>
+            <AppShell.Header>
+                <Container size="xl" h="100%" px="md">
+                    <Group h="100%" justify="space-between" wrap="nowrap">
+                        <Anchor
+                            href={homeUrl}
+                            underline="never"
+                            c="inherit"
+                            fw={700}
+                            fz="lg"
+                        >
                             Analite
-                        </a>
-                    </div>
-                    <div className="flex items-center font-small font-medium text-md">
-                        <a href="/dashboard">Dashboard</a>
-                        <a
-                            href="/admin-redirect"
-                            target="_blank"
-                            className="hidden sm:inline-block ml-2"
-                        >
-                            Admin
-                        </a>
-                        {(data.user?.authenticated && data.isAuthEnabled) && (
-                            <a href="/logout" className="ml-2">
-                                Logout
-                            </a>
-                        )}
-                        <a
-                            href="https://github.com/ashishc/analite.dev"
-                            className="w-6 ml-2"
-                        >
-                            <img
-                                className="gh-logo"
-                                src="/github-mark.svg"
-                                alt="GitHub Logo"
-                            />
-                        </a>
-                        <ThemeToggle />
-                    </div>
-                </nav>
-            </header>
-            <main role="main" className="w-full">
-                <Outlet />
-            </main>
+                        </Anchor>
 
-            <footer className="py-4 flex justify-end text-s">
-                <div>
-                    Version{" "}
-                    {data.version ? (
-                        <a
-                            href={data.version.url as string}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="hover:underline"
-                        >
-                            {data.version.name}
-                        </a>
-                    ) : (
-                        "unknown"
-                    )}
-                </div>
-            </footer>
-        </div>
+                        <Group gap="xs" wrap="nowrap">
+                            <Anchor
+                                href="/dashboard"
+                                underline="hover"
+                                c="dimmed"
+                                fz="sm"
+                            >
+                                Dashboard
+                            </Anchor>
+                            <Anchor
+                                href="/admin-redirect"
+                                target="_blank"
+                                underline="hover"
+                                c="dimmed"
+                                fz="sm"
+                                visibleFrom="sm"
+                            >
+                                Admin
+                            </Anchor>
+                            {data.user?.authenticated && data.isAuthEnabled && (
+                                <Anchor
+                                    href="/logout"
+                                    underline="hover"
+                                    c="dimmed"
+                                    fz="sm"
+                                >
+                                    Logout
+                                </Anchor>
+                            )}
+                            <Anchor
+                                href="https://github.com/ashishc/analite.dev"
+                                aria-label="Analite on GitHub"
+                                display="flex"
+                            >
+                                <img
+                                    className="gh-logo"
+                                    width={18}
+                                    height={18}
+                                    src="/github-mark.svg"
+                                    alt=""
+                                />
+                            </Anchor>
+                            <ThemeToggle />
+                        </Group>
+                    </Group>
+                </Container>
+            </AppShell.Header>
+
+            <AppShell.Main>
+                <Container size="xl" px="md" py="md">
+                    <Box component="main" role="main">
+                        <Outlet />
+                    </Box>
+
+                    <Group justify="flex-end" mt="xl" pb="md">
+                        <Text size="xs" c="dimmed">
+                            Version{" "}
+                            {data.version?.url ? (
+                                <Anchor
+                                    href={data.version.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    inherit
+                                >
+                                    {data.version.name}
+                                </Anchor>
+                            ) : (
+                                "unknown"
+                            )}
+                        </Text>
+                    </Group>
+                </Container>
+            </AppShell.Main>
+        </AppShell>
     );
 }

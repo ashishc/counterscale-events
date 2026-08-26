@@ -4,7 +4,7 @@ import { resolveBucketForMinutes } from "~/lib/buckets";
 import { resolveTimeframeFromParams } from "~/lib/timeframe";
 import { useEffect } from "react";
 import { useFetcher } from "react-router";
-import { Card, CardContent } from "~/components/ui/card";
+import { Box, Card } from "@mantine/core";
 import TimeSeriesChart from "~/components/TimeSeriesChart";
 import { SearchFilters } from "~/lib/types";
 import { requireAuth } from "~/lib/auth";
@@ -133,9 +133,9 @@ export const TimeSeriesCard = ({
             {/* overflow-hidden clips the chart's own edge-bleed (PLOT_BLEED in
                 TimeSeriesChart), which is ~6px wider than a 390px viewport and
                 otherwise gives the whole page a horizontal scrollbar */}
-            <CardContent className="overflow-hidden">
+            <Box style={{ overflow: "hidden" }}>
                 {/* the chart applies its own edge-bleed to the plot only */}
-                <div className="h-72">
+                <Box h={288}>
                     {chartData && (
                         <TimeSeriesChart
                             data={chartData}
@@ -144,8 +144,8 @@ export const TimeSeriesCard = ({
                             bucketCaption={bucketCaption}
                         />
                     )}
-                </div>
-            </CardContent>
+                </Box>
+            </Box>
         </Card>
     );
 };

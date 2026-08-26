@@ -3,7 +3,7 @@ import { test, describe, expect, vi, beforeEach, afterEach } from "vitest";
 import "vitest-dom/extend-expect";
 
 import { createRoutesStub } from "react-router";
-import { render, screen, waitFor, cleanup } from "@testing-library/react";
+import { render, screen, waitFor, cleanup } from "~/lib/test-utils";
 
 import Index, { loader, action } from "../_index";
 import * as auth from "~/lib/auth";

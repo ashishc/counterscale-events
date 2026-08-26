@@ -2,7 +2,7 @@ import type { LoaderFunctionArgs } from "react-router";
 import { getFiltersFromSearchParams, paramsFromUrl } from "~/lib/utils";
 import { useEffect } from "react";
 import { useFetcher } from "react-router";
-import { Card } from "~/components/ui/card";
+import { Card, Group, SimpleGrid, Stack, Text, Tooltip } from "@mantine/core";
 import { SearchFilters } from "~/lib/types";
 import { requireAuth } from "~/lib/auth";
 import { useTimeframeParams } from "~/lib/timeframe-context";
@@ -44,8 +44,22 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
         (earliestEvent.getTime() == earliestBounce.getTime() || // earliest event recorded a bounce -- any query is fine
             earliestBounce < startDate); // earliest bounce occurred before start of query period -- this query is fine
 
-    const bounceRate =
+    /**
+     * Clamped to 0-1.
+     *
+     * `bounces` accumulates +1 and -1 markers, so with a window that starts
+     * mid-session the anti-bounce can arrive without its bounce and the sum goes
+     * negative -- which rendered as "-9% bounce rate". A rate outside 0-100% is not
+     * a surprising measurement, it is arithmetic leaking through the UI, and it
+     * destroys trust in every other number on the page. The timeseries query
+     * already corrects this per bucket; this is the same fix for the total.
+     */
+    const rawBounceRate =
         counts.visitors > 0 ? counts.bounces / counts.visitors : undefined;
+    const bounceRate =
+        rawBounceRate === undefined
+            ? undefined
+            : Math.min(1, Math.max(0, rawBounceRate));
 
     return {
         views: counts.views,
@@ -99,52 +113,76 @@ export const StatsCard = ({
     if (eventName) {
         return (
             <Card>
-                <div className="p-4 pl-6">
-                    <div className="text-md sm:text-lg truncate">
-                        <span className="font-medium">{eventName}</span> events
-                    </div>
-                    <div className="text-4xl tabular-nums">
-                        {views ? countFormatter.format(views) : "-"}
-                    </div>
-                </div>
+                <Stack gap={2}>
+                    <Text size="xs" c="dimmed" tt="uppercase" fw={600} truncate>
+                        {eventName} events
+                    </Text>
+                    <Text ff="monospace" fw={600} style={{ fontSize: "2rem", lineHeight: 1.1 }}>
+                        {views !== undefined ? countFormatter.format(views) : "—"}
+                    </Text>
+                </Stack>
             </Card>
         );
     }
 
     return (
         <Card>
-            <div className="p-4 pl-6">
-                <div className="grid grid-cols-3 gap-10 items-end">
-                    <div>
-                        <div className="text-md sm:text-lg">Visitors</div>
-                        <div className="text-4xl">
-                            {visitors ? countFormatter.format(visitors) : "-"}
-                        </div>
-                    </div>
-
-                    <div>
-                        <div className="text-md sm:text-lg">Views</div>
-                        <div className="text-4xl">
-                            {views ? countFormatter.format(views) : "-"}
-                        </div>
-                    </div>
-                    <div>
-                        <div className="text-md sm:text-lg">
-                            <span>
-                                Bounce
-                                <span className="hidden sm:inline"> Rate</span>
-                            </span>
-                        </div>
-                        <div className="text-4xl">
-                            {hasSufficientBounceData
-                                ? bounceRate !== undefined
-                                    ? `${Math.round(bounceRate * 100)}%`
-                                    : "-"
-                                : "n/a"}
-                        </div>
-                    </div>
-                </div>
-            </div>
+            <SimpleGrid cols={{ base: 3 }} spacing="xl">
+                <Metric label="Visitors" value={visitors !== undefined ? countFormatter.format(visitors) : "—"} help="First hit of each calendar day, summed over the window. A person visiting on three days counts three times." />
+                <Metric label="Views" value={views !== undefined ? countFormatter.format(views) : "—"} help="Every pageview in the window." />
+                <Metric
+                    label="Bounce rate"
+                    value={
+                        hasSufficientBounceData
+                            ? bounceRate !== undefined
+                                ? `${Math.round(bounceRate * 100)}%`
+                                : "—"
+                            : "n/a"
+                    }
+                    help={
+                        hasSufficientBounceData
+                            ? "Share of visitors who left after a single hit."
+                            : "Not shown: bounce data does not cover the whole of this window, so any figure would be misleading."
+                    }
+                />
+            </SimpleGrid>
         </Card>
     );
 };
+
+/**
+ * One headline number.
+ *
+ * The label carries a tooltip because these three words each hide a definition that
+ * changes how the number should be read -- "Visitors" in particular is daily
+ * uniques summed, not unique people. A dashboard that states a number without its
+ * definition invites confident wrong conclusions.
+ */
+function Metric({
+    label,
+    value,
+    help,
+}: {
+    label: string;
+    value: string;
+    help: string;
+}) {
+    return (
+        <Stack gap={2}>
+            <Tooltip label={help} multiline w={260} withArrow position="top-start">
+                <Group gap={4} wrap="nowrap" style={{ cursor: "help" }}>
+                    <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
+                        {label}
+                    </Text>
+                </Group>
+            </Tooltip>
+            <Text
+                ff="monospace"
+                fw={600}
+                style={{ fontSize: "2rem", lineHeight: 1.1 }}
+            >
+                {value}
+            </Text>
+        </Stack>
+    );
+}

@@ -1,19 +1,24 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import {
+    Alert,
+    Button,
+    Group,
+    NumberInput,
+    Popover,
+    Select,
+    SimpleGrid,
+    Stack,
+    Tabs,
+    Text,
+    UnstyledButton,
+} from "@mantine/core";
+import { DateTimePicker } from "@mantine/dates";
 import { ChevronDown } from "lucide-react";
 
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "~/components/ui/select";
-import { Button } from "~/components/ui/button";
 import {
     formatStamp,
     MAX_WINDOW_MINUTES,
     parseDateTimeInput,
-    toDateTimeLocal,
     QUICK_RANGES,
     RELATIVE_PRESETS,
     RELATIVE_UNITS,
@@ -24,25 +29,19 @@ import {
 } from "~/lib/timeframe";
 import { type BucketSpec } from "~/lib/buckets";
 
+
 /**
  * CloudWatch-style time range control.
  *
- * Collapsed to a single toolbar row: quick-range buttons, a `Custom` popover, and
- * the Period (bucket) select. Editing happens inside the popover, which has
- * explicit Relative / Absolute tabs -- so the two modes are discoverable and the
- * toolbar stays quiet when you are just reading the graph.
+ * One toolbar row: quick-range buttons, a `Custom` popover with explicit
+ * Relative / Absolute tabs, and the Period (bucket) select. Editing happens inside
+ * the popover so the toolbar stays quiet while you are just reading the graph.
+ *
+ * Dismissal (outside click, Escape, focus return) is Mantine's Popover, replacing a
+ * hand-rolled pair of document listeners. That is not merely less code: the manual
+ * version bailed out when its ref was unattached and did not manage focus, so the
+ * popover was reachable by keyboard but not escapable by it.
  */
-
-const btn =
-    "h-8 px-2.5 text-sm rounded-md border transition-colors whitespace-nowrap";
-const btnIdle = "border-transparent text-muted-foreground hover:bg-accent";
-const btnActive = "border-primary bg-primary/10 text-primary font-medium";
-
-const inputClass =
-    "h-9 px-2 rounded-md border-2 bg-background text-foreground tabular-nums " +
-    "placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 " +
-    "focus-visible:outline-offset-2 focus-visible:outline-ring";
-
 export default function TimeRangePicker({
     mode,
     last,
@@ -74,19 +73,16 @@ export default function TimeRangePicker({
 }) {
     const [open, setOpen] = useState(false);
     const [tab, setTab] = useState<TimeframeMode>(mode);
-    const [amountText, setAmountText] = useState(String(last?.amount ?? 7));
+    const [amount, setAmount] = useState<number | string>(last?.amount ?? 7);
     const [unit, setUnit] = useState<RelativeUnit>(last?.unit ?? "d");
-    const [fromText, setFromText] = useState(from ?? "");
-    const [toText, setToText] = useState(to ?? "");
+    const [fromDate, setFromDate] = useState<Date | null>(null);
+    const [toDate, setToDate] = useState<Date | null>(null);
     const [localError, setLocalError] = useState<string | null>(null);
-    const popoverRef = useRef<HTMLDivElement>(null);
 
     // Constrain the calendar to the retained window, so out-of-range dates are
     // unpickable rather than rejected after the fact.
-    const nowLocal = toDateTimeLocal(new Date());
-    const retentionMin = toDateTimeLocal(
-        new Date(Date.now() - MAX_WINDOW_MINUTES * 60_000),
-    );
+    const now = new Date();
+    const retentionMin = new Date(Date.now() - MAX_WINDOW_MINUTES * 60_000);
 
     const activeQuick =
         mode === "relative"
@@ -104,314 +100,258 @@ export default function TimeRangePicker({
         // overwrite what the viewer is typing.
         if (open) return;
         if (last) {
-            setAmountText(String(last.amount));
+            setAmount(last.amount);
             setUnit(last.unit);
         }
-        // datetime-local needs YYYY-MM-DDTHH:mm; seed it from whichever window
-        // is on screen so the calendar opens on the current view
-        const seed = (stamp: string | undefined, iso: string | undefined) => {
-            const d = stamp ? parseDateTimeInput(stamp) : iso ? new Date(iso) : null;
-            return d && !isNaN(d.getTime()) ? toDateTimeLocal(d) : "";
+        const seed = (stamp?: string, iso?: string) => {
+            const d = stamp
+                ? parseDateTimeInput(stamp)
+                : iso
+                  ? new Date(iso)
+                  : null;
+            return d && !isNaN(d.getTime()) ? d : null;
         };
-        setFromText(seed(from, windowStart));
-        setToText(seed(to, windowEnd));
+        setFromDate(seed(from, windowStart));
+        setToDate(seed(to, windowEnd));
     }, [open, last?.amount, last?.unit, from, to, windowStart, windowEnd]);
 
-    // dismiss on outside click / Escape, like a native popover
-    useEffect(() => {
-        if (!open) return;
-        const onDown = (e: MouseEvent) => {
-            const root = popoverRef.current;
-            // If the ref is not attached, closing on every click would make the
-            // popover unusable -- prefer leaving it open over that.
-            if (!root) return;
-            if (!root.contains(e.target as Node)) setOpen(false);
-        };
-        const onKey = (e: KeyboardEvent) => {
-            if (e.key === "Escape") setOpen(false);
-        };
-        document.addEventListener("mousedown", onDown);
-        document.addEventListener("keydown", onKey);
-        return () => {
-            document.removeEventListener("mousedown", onDown);
-            document.removeEventListener("keydown", onKey);
-        };
-    }, [open]);
-
-    function applyRelative(amount: number, u: RelativeUnit) {
-        const invalid = validateRelative(amount, u);
+    function applyRelative(a: number, u: RelativeUnit) {
+        const invalid = validateRelative(a, u);
         if (invalid) {
             setLocalError(invalid);
             return;
         }
         setLocalError(null);
         setOpen(false);
-        onRelativeChange(amount, u);
+        onRelativeChange(a, u);
     }
 
     function applyAbsolute() {
-        const start = parseDateTimeInput(fromText);
-        const end = parseDateTimeInput(toText);
-        if (!start || !end) {
+        if (!fromDate || !toDate) {
             setLocalError("Pick a start and an end date.");
             return;
         }
-        const invalid = validateWindow(start, end);
+        const invalid = validateWindow(fromDate, toDate);
         if (invalid) {
             setLocalError(invalid);
             return;
         }
         setLocalError(null);
         setOpen(false);
-        onAbsoluteChange(formatStamp(start), formatStamp(end));
+        onAbsoluteChange(formatStamp(fromDate), formatStamp(toDate));
     }
 
     const shownError = localError ?? error;
 
     return (
-        <div
-            ref={popoverRef}
-            className="relative flex flex-col gap-1 items-stretch sm:items-end"
-        >
-            <div className="flex items-center gap-1 flex-wrap justify-end">
-                {/* quick ranges */}
-                {QUICK_RANGES.map((q) => (
-                    <button
-                        key={q.id}
-                        type="button"
-                        aria-pressed={activeQuick?.id === q.id}
-                        onClick={() =>
-                            onRelativeChange(q.relative.amount, q.relative.unit)
-                        }
-                        className={`${btn} ${activeQuick?.id === q.id ? btnActive : btnIdle}`}
-                    >
-                        {q.label}
-                    </button>
-                ))}
-
-                {/* custom popover */}
-                <>
-                    <button
-                        type="button"
-                        aria-haspopup="dialog"
-                        aria-expanded={open}
-                        onClick={() => {
-                            setTab(mode);
-                            setOpen((v) => !v);
-                        }}
-                        className={`${btn} flex items-center gap-1 ${
-                            !activeQuick ? btnActive : btnIdle
-                        }`}
-                    >
-                        <span>Custom</span>
-                        <ChevronDown size={14} aria-hidden="true" />
-                    </button>
-
-                    {open && (
-                        <div
-                            role="dialog"
-                            aria-label="Custom time range"
-                            className={
-                                // On mobile the toolbar wraps, so the trigger is
-                                // not at the right edge and a right-anchored box
-                                // would hang off-screen. Below sm this is a
-                                // full-width panel in normal flow instead.
-                                "z-50 mt-1 w-full rounded-md border-2 bg-card p-3 shadow-lg text-left " +
-                                "sm:absolute sm:right-0 sm:top-9 sm:w-80"
+        <Stack gap={4} align="flex-end">
+            <Group gap={4} wrap="wrap" justify="flex-end">
+                {QUICK_RANGES.map((q) => {
+                    const active = activeQuick?.id === q.id;
+                    return (
+                        <UnstyledButton
+                            key={q.id}
+                            aria-pressed={active}
+                            data-active={active || undefined}
+                            className="an-quick"
+                            onClick={() =>
+                                onRelativeChange(
+                                    q.relative.amount,
+                                    q.relative.unit,
+                                )
                             }
                         >
-                            {/* tabs */}
-                            <div
-                                role="tablist"
-                                aria-label="Range mode"
-                                className="flex gap-1 mb-3 border-b"
-                            >
-                                {(["relative", "absolute"] as const).map((t) => (
-                                    <button
-                                        key={t}
-                                        role="tab"
-                                        aria-selected={tab === t}
-                                        onClick={() => setTab(t)}
-                                        className={`px-3 h-9 text-sm capitalize border-b-2 -mb-0.5 ${
-                                            tab === t
-                                                ? "border-primary text-primary font-medium"
-                                                : "border-transparent text-muted-foreground hover:text-foreground"
-                                        }`}
-                                    >
-                                        {t}
-                                    </button>
-                                ))}
-                            </div>
+                            {q.label}
+                        </UnstyledButton>
+                    );
+                })}
 
-                            {tab === "relative" ? (
-                                <div className="flex flex-col gap-3">
-                                    <div className="flex items-center gap-2">
-                                        <input
-                                            type="number"
+                <Popover
+                    opened={open}
+                    onChange={setOpen}
+                    position="bottom-end"
+                    width={320}
+                    shadow="md"
+                    withinPortal
+                    trapFocus
+                    closeOnEscape
+                    closeOnClickOutside
+                >
+                    <Popover.Target>
+                        <UnstyledButton
+                            aria-haspopup="dialog"
+                            aria-expanded={open}
+                            // Custom is the active state whenever no quick range
+                            // matches, so the toolbar always shows exactly one
+                            // selected option rather than none.
+                            data-active={!activeQuick || undefined}
+                            className="an-quick"
+                            onClick={() => {
+                                setTab(mode);
+                                setOpen((v) => !v);
+                            }}
+                        >
+                            <Group gap={4} wrap="nowrap">
+                                Custom
+                                <ChevronDown size={13} aria-hidden="true" />
+                            </Group>
+                        </UnstyledButton>
+                    </Popover.Target>
+
+                    <Popover.Dropdown>
+                        <Tabs
+                            value={tab}
+                            onChange={(v) => setTab(v as TimeframeMode)}
+                        >
+                            <Tabs.List mb="sm">
+                                <Tabs.Tab value="relative">Relative</Tabs.Tab>
+                                <Tabs.Tab value="absolute">Absolute</Tabs.Tab>
+                            </Tabs.List>
+
+                            <Tabs.Panel value="relative">
+                                <Stack gap="sm">
+                                    <Group gap="xs" align="flex-end" wrap="nowrap">
+                                        <NumberInput
                                             min={1}
-                                            value={amountText}
-                                            onChange={(e) =>
-                                                setAmountText(e.target.value)
-                                            }
-                                            onKeyDown={(e) =>
-                                                e.key === "Enter" &&
-                                                applyRelative(
-                                                    Number(amountText),
-                                                    unit,
-                                                )
-                                            }
+                                            value={amount}
+                                            onChange={setAmount}
                                             aria-label="Amount of time"
-                                            className={`${inputClass} w-20`}
+                                            w={80}
+                                            size="sm"
+                                            hideControls
                                         />
-                                        <select
+                                        <Select
                                             value={unit}
-                                            onChange={(e) =>
-                                                setUnit(
-                                                    e.target
-                                                        .value as RelativeUnit,
-                                                )
+                                            onChange={(v) =>
+                                                v && setUnit(v as RelativeUnit)
                                             }
+                                            data={RELATIVE_UNITS.map((u) => ({
+                                                value: u.id,
+                                                label: u.label,
+                                            }))}
                                             aria-label="Unit of time"
-                                            className={`${inputClass} flex-1`}
-                                        >
-                                            {RELATIVE_UNITS.map((u) => (
-                                                <option key={u.id} value={u.id}>
-                                                    {u.label}
-                                                </option>
-                                            ))}
-                                        </select>
+                                            size="sm"
+                                            flex={1}
+                                            allowDeselect={false}
+                                            comboboxProps={{ withinPortal: false }}
+                                        />
                                         <Button
-                                            type="button"
+                                            size="sm"
                                             onClick={() =>
                                                 applyRelative(
-                                                    Number(amountText),
+                                                    Number(amount),
                                                     unit,
                                                 )
                                             }
                                         >
                                             Apply
                                         </Button>
-                                    </div>
+                                    </Group>
 
-                                    <div className="grid grid-cols-3 gap-1 max-h-40 overflow-y-auto">
+                                    <SimpleGrid
+                                        cols={3}
+                                        spacing={2}
+                                        className="an-presets"
+                                    >
                                         {RELATIVE_PRESETS.map((p) => (
-                                            <button
+                                            <UnstyledButton
                                                 key={p.label}
-                                                type="button"
+                                                className="an-preset"
                                                 onClick={() =>
                                                     applyRelative(
                                                         p.amount,
                                                         p.unit,
                                                     )
                                                 }
-                                                className="h-8 px-2 text-xs rounded-md text-muted-foreground hover:bg-accent hover:text-foreground text-left truncate"
                                             >
                                                 {p.label}
-                                            </button>
+                                            </UnstyledButton>
                                         ))}
-                                    </div>
-                                </div>
-                            ) : (
-                                <div className="flex flex-col gap-2">
-                                    <label className="text-xs text-muted-foreground">
-                                        From
-                                        <input
-                                            type="datetime-local"
-                                            value={fromText}
-                                            min={retentionMin}
-                                            max={nowLocal}
-                                            onChange={(e) =>
-                                                setFromText(e.target.value)
-                                            }
-                                            onKeyDown={(e) =>
-                                                e.key === "Enter" &&
-                                                applyAbsolute()
-                                            }
-                                            aria-label="From date and time"
-                                            className={`${inputClass} w-full mt-1`}
-                                        />
-                                    </label>
-                                    <label className="text-xs text-muted-foreground">
-                                        To
-                                        <input
-                                            type="datetime-local"
-                                            value={toText}
-                                            min={fromText || retentionMin}
-                                            max={nowLocal}
-                                            onChange={(e) =>
-                                                setToText(e.target.value)
-                                            }
-                                            onKeyDown={(e) =>
-                                                e.key === "Enter" &&
-                                                applyAbsolute()
-                                            }
-                                            aria-label="To date and time"
-                                            className={`${inputClass} w-full mt-1`}
-                                        />
-                                    </label>
-                                    <div className="flex justify-end gap-2 mt-1">
+                                    </SimpleGrid>
+                                </Stack>
+                            </Tabs.Panel>
+
+                            <Tabs.Panel value="absolute">
+                                <Stack gap="sm">
+                                    {/* A real calendar, not <input
+                                        type="datetime-local">, whose rendering and
+                                        keyboard behaviour differ per browser and
+                                        which cannot show the retention limit. */}
+                                    <DateTimePicker
+                                        label="From"
+                                        value={fromDate}
+                                        onChange={(v) =>
+                                            setFromDate(v ? new Date(v) : null)
+                                        }
+                                        minDate={retentionMin}
+                                        maxDate={now}
+                                        size="sm"
+                                        popoverProps={{ withinPortal: false }}
+                                    />
+                                    <DateTimePicker
+                                        label="To"
+                                        value={toDate}
+                                        onChange={(v) =>
+                                            setToDate(v ? new Date(v) : null)
+                                        }
+                                        minDate={fromDate ?? retentionMin}
+                                        maxDate={now}
+                                        size="sm"
+                                        popoverProps={{ withinPortal: false }}
+                                    />
+                                    <Group justify="flex-end" gap="xs">
                                         <Button
-                                            type="button"
-                                            variant="outline"
+                                            variant="default"
+                                            size="sm"
                                             onClick={() => setOpen(false)}
                                         >
                                             Cancel
                                         </Button>
-                                        <Button
-                                            type="button"
-                                            onClick={applyAbsolute}
-                                        >
+                                        <Button size="sm" onClick={applyAbsolute}>
                                             Apply
                                         </Button>
-                                    </div>
-                                </div>
-                            )}
+                                    </Group>
+                                </Stack>
+                            </Tabs.Panel>
+                        </Tabs>
 
-                            {shownError && (
-                                <p
-                                    role="alert"
-                                    className="text-sm text-destructive mt-2"
-                                >
-                                    {shownError}
-                                </p>
-                            )}
-                        </div>
-                    )}
-                </>
+                        {shownError && (
+                            <Alert
+                                role="alert"
+                                color="red"
+                                variant="light"
+                                mt="sm"
+                                p="xs"
+                            >
+                                <Text size="xs">{shownError}</Text>
+                            </Alert>
+                        )}
+                    </Popover.Dropdown>
+                </Popover>
 
-                {/* period (bucket) */}
-                <span className="text-sm text-muted-foreground ml-2">
-                    Period
-                </span>
-                <div className="w-32">
-                    <Select
-                        value={bucketId ?? ""}
-                        onValueChange={onBucketChange}
-                    >
-                        <SelectTrigger aria-label="Period">
-                            <SelectValue placeholder="Period" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {buckets.map((b) => (
-                                <SelectItem key={b.id} value={b.id}>
-                                    {b.label}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </div>
-            </div>
+                <Select
+                    value={bucketId ?? ""}
+                    onChange={(v) => v && onBucketChange(v)}
+                    data={buckets.map((b) => ({ value: b.id, label: b.label }))}
+                    aria-label="Period"
+                    placeholder="Period"
+                    size="xs"
+                    w={120}
+                    ml="xs"
+                    allowDeselect={false}
+                />
+            </Group>
 
             {windowLabel && (
-                <span className="text-xs text-muted-foreground tabular-nums">
+                <Text size="xs" c="dimmed" ff="monospace">
                     {windowLabel}
-                </span>
+                </Text>
             )}
             {shownError && !open && (
-                <p role="alert" className="text-sm text-destructive">
+                <Text role="alert" size="xs" c="red">
                     {shownError}
-                </p>
+                </Text>
             )}
-        </div>
+        </Stack>
     );
 }
